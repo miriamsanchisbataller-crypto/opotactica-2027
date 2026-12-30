@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpoTáctica 2027 v2.0 — Tramitación Procesal (Nube + Estadísticas)</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #1e3a8a;
+    --primary-light: #2563eb;
+    --primary-soft: #eff6ff;
+    --success: #15803d;
+    --success-soft: #dcfce7;
+    --danger: #b91c1c;
+    --danger-soft: #fee2e2;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --purple: #6d28d9;
+    --purple-soft: #f3e8ff;
+    --radius: 12px;
+    --shadow: 0 2px 8px rgba(15,23,42,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    padding: 14px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+  .header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-badge {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+  }
+  .brand h1 { font-size: 17px; font-weight: 700; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .brand p { font-size: 12px; color: #cbd5e1; }
+  .cloud-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.14);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.22);
+    cursor: pointer;
+  }
+  .cloud-pill.connected { background: rgba(22,163,74,0.28); border-color: #4ade80; color: #dcfce7; }
+  .cloud-pill.syncing { background: rgba(234,179,8,0.28); border-color: #facc15; color: #fef9c3; }
+  .cloud-pill.error { background: rgba(220,38,38,0.3); border-color: #f87171; color: #fee2e2; }
+
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button {
+    background: rgba(255,255,255,0.1);
+    color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.15);
+    padding: 8px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all .15s;
+  }
+  nav button:hover { background: rgba(255,255,255,0.2); color: #fff; }
+  nav button.active { background: #fff; color: var(--primary); border-color: #fff; }
+
+  main { max-width: 1280px; margin: 24px auto; padding: 0 20px 60px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 17px; margin-bottom: 12px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .card h3 { font-size: 15px; margin-bottom: 8px; color: var(--text); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.4px; }
+  .kpi-value { font-size: 26px; font-weight: 800; color: var(--primary); margin-top: 4px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .mode-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mode-box h3 { font-size: 15px; color: var(--primary); margin-bottom: 4px; }
+  .mode-box p { font-size: 13px; color: var(--muted); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 15px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-primary { background: var(--primary-light); color: #fff; }
+  .btn-primary:hover { background: var(--primary); }
+  .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+  .btn-outline:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-warn { background: var(--warn); color: #fff; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  select, input[type="number"], input[type="text"], textarea {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text);
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pill-blue { background: var(--primary-soft); color: var(--primary-light); }
+  .pill-green { background: var(--success-soft); color: var(--success); }
+  .pill-red { background: var(--danger-soft); color: var(--danger); }
+  .pill-warn { background: var(--warn-soft); color: var(--warn); }
+  .pill-purple { background: var(--purple-soft); color: var(--purple); }
+
+  .topic-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .topic-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .topic-card:hover { border-color: var(--primary-light); }
+  .topic-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .topic-num { font-weight: 800; font-size: 12px; color: var(--primary-light); }
+  .topic-title { font-size: 13px; font-weight: 600; color: var(--text); margin-top: 2px; }
+  .progress-bar { height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--primary-light); transition: width .2s; }
+  .progress-fill.good { background: var(--success); }
+  .progress-fill.warn { background: var(--warn); }
+  .progress-fill.bad { background: var(--danger); }
+  .topic-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+  /* Exam Layout */
+  .exam-topbar {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 72px;
+    z-index: 30;
+    box-shadow: var(--shadow);
+  }
+  .timer {
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary);
+    background: var(--primary-soft);
+    padding: 4px 12px;
+    border-radius: 8px;
+  }
+  .timer.urgent { background: var(--danger-soft); color: var(--danger); }
+
+  .exam-split { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  .exam-split.with-case { grid-template-columns: minmax(320px, 42%) 1fr; align-items: start; }
+  @media (max-width: 900px) { .exam-split.with-case { grid-template-columns: 1fr; } }
+  .case-panel {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: var(--radius);
+    padding: 18px;
+    position: sticky;
+    top: 145px;
+    max-height: calc(100vh - 170px);
+    overflow-y: auto;
+  }
+  .case-panel h3 { color: #92400e; font-size: 15px; margin-bottom: 8px; }
+  .case-panel .case-text { font-size: 13.5px; white-space: pre-line; color: #1e293b; line-height: 1.65; }
+
+  .q-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .q-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .q-text { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text); }
+
+  .confidence-bar {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .confidence-bar label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; }
+  .conf-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .conf-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .conf-btn.sel-sure { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+  .conf-btn.sel-5050 { background: var(--primary-soft); border-color: var(--primary-light); color: var(--primary); }
+  .conf-btn.sel-guess { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+  .conf-btn.sel-blank { background: #e2e8f0; border-color: #64748b; color: #334155; }
+
+  .options-list { display: flex; flex-direction: column; gap: 10px; }
+  .opt-btn {
+    text-align: left;
+    padding: 13px 15px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    transition: all .12s;
+  }
+  .opt-btn:hover { border-color: var(--primary-light); background: #f8fafc; }
+  .opt-btn.selected { border-color: var(--primary-light); background: var(--primary-soft); font-weight: 600; }
+  .opt-letter { font-weight: 800; color: var(--primary); min-width: 22px; }
+
+  .q-nav-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .q-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .q-dot.current { border: 2px solid var(--primary); color: var(--primary); }
+  .q-dot.answered { background: var(--primary-light); color: #fff; border-color: var(--primary-light); }
+  .q-dot.blank-marked { background: #cbd5e1; color: #334155; }
+
+  /* Audit & Stats */
+  .audit-banner {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+  .audit-banner h2 { color: #fff; margin-bottom: 6px; }
+  .coach-box {
+    background: #eff6ff;
+    border-left: 4px solid var(--primary-light);
+    padding: 16px;
+    border-radius: 0 10px 10px 0;
+    margin-bottom: 14px;
+  }
+  .coach-box.alert { background: #fef2f2; border-left-color: var(--danger); }
+  .coach-box.good { background: #f0fdf4; border-left-color: var(--success); }
+  .coach-box h4 { font-size: 14px; margin-bottom: 6px; }
+  .coach-box p { font-size: 13.5px; color: #1e293b; }
+
+  .review-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    background: #fff;
+  }
+  .review-item.correct { border-left: 4px solid var(--success); }
+  .review-item.wrong { border-left: 4px solid var(--danger); }
+  .review-item.blank { border-left: 4px solid #94a3b8; }
+  .explanation-box {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+
+  .chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding: 10px 0;
+  }
+  .mastery-row {
+    display: grid;
+    grid-template-columns: 75px 1fr 140px 80px 95px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  @media (max-width: 720px) {
+    .mastery-row { grid-template-columns: 65px 1fr 80px; }
+    .mastery-row .hide-sm { display: none; }
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface-2); font-weight: 700; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+
+  .step-list { padding-left: 18px; font-size: 13.5px; color: #334155; }
+  .step-list li { margin-bottom: 8px; }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-badge">OT-27</div>
+      <div>
+        <h1>
+          OpoTáctica 2027 v2.0
+          <span id="cloud-status-pill" class="cloud-pill" onclick="switchView('cloud')" title="Configurar sincronización en la nube">Solo local</span>
+        </h1>
+        <p>Tramitación Procesal (Turno Libre) · Nube Firebase + Estadísticas + Auditoría de Examen</p>
+      </div>
+    </div>
+    <nav>
+      <button class="active" onclick="switchView('dashboard')">Entrenador</button>
+      <button onclick="switchView('topics')">Temario (1–37)</button>
+      <button onclick="switchView('stats')">Estadísticas</button>
+      <button onclick="switchView('bank')">Banco JSON</button>
+      <button onclick="switchView('cloud')">Nube ☁️</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- VISTA 1: PANEL Y SELECTOR DE ENTRENAMIENTO -->
+  <section id="view-dashboard" class="view active">
+    <div class="kpi-grid" id="dashboard-kpis"></div>
+
+    <div class="card">
+      <h2>Configuración del Examen</h2>
+      <div class="controls-row">
+        <label style="font-size:13px;font-weight:600;">Penalización por fallo:</label>
+        <select id="penalty-select" onchange="saveSettings()">
+          <option value="0.25">Oficial Justicia (1 fallo resta 0,25 aciertos — 4 opciones)</option>
+          <option value="0.3333">Exigente (1 fallo resta 0,33 aciertos — 1/3)</option>
+        </select>
+        <label style="font-size:13px;font-weight:600;margin-left:10px;">Orden:</label>
+        <select id="order-select">
+          <option value="random">Aleatorio (recomendado)</option>
+          <option value="ordered">Secuencial</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Entrenamiento por Parte del Examen Oficial</h2>
+      <div class="mode-grid">
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-blue">EJERCICIO 1</span>
+            <h3 style="margin-top:8px;">Test Teórico (Temas 1–31)</h3>
+            <p>Preguntas literales de ley actualizadas a la LO 1/2025 y RDL 6/2023. Ritmo objetivo: 50–55 seg/pregunta.</p>
+          </div>
+          <div class="controls-row">
+            <select id="ej1-count">
+              <option value="10">10 preguntas (10 min)</option>
+              <option value="25" selected>25 preguntas (25 min)</option>
+              <option value="50">50 preguntas (50 min)</option>
+              <option value="100">Simulacro 100 preg. (90 min)</option>
+            </select>
+            <button class="btn btn-primary" onclick="startExamByPart(1)">Empezar Ej. 1</button>
+          </div>
+        </div>
+
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-warn">EJERCICIO 2</span>
+            <h3 style="margin-top:8px;">Caso Práctico Procesal</h3>
+            <p>Supuesto real fijo en pantalla dividida + 10 preguntas procesales vinculadas (+ reserva).</p>
+          </div>
+          <div class="controls-row">
+            <select id="ej2-case-select"></select>
+            <button class="btn btn-warn" onclick="startPracticalCase()">Empezar Caso</button>
+          </div>
+        </div>
+
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-purple">EJERCICIO 3</span>
+            <h3 style="margin-top:8px;">Ofimática e Informática (Temas 32–37)</h3>
+            <p>Windows 10, Word 365, Outlook 365, Internet y Seguridad Informática (OEP 2024/25 oficial).</p>
+          </div>
+          <div class="controls-row">
+            <select id="ej3-count">
+              <option value="10">10 preguntas (10 min)</option>
+              <option value="20" selected>Oficial 20 preg. (25 min)</option>
+              <option value="24">Completo con reserva</option>
+            </select>
+            <button class="btn btn-primary" style="background:var(--purple);" onclick="startExamByPart(3)">Empezar Ej. 3</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Modos Especiales del Preparador</h2>
+      <div class="mode-grid">
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-red">REPASO DE FALLOS</span>
+            <h3 style="margin-top:8px;">Atacar tus puntos débiles</h3>
+            <p id="wrong-count-desc">Practica exclusivamente las preguntas que has fallado en sesiones anteriores.</p>
+          </div>
+          <button class="btn btn-danger" id="btn-wrong-mode" onclick="startSpecialMode('wrong')">Repasar Fallos</button>
+        </div>
+
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-warn">TRAMPAS Y REFORMAS 2025–2027</span>
+            <h3 style="margin-top:8px;">LO 1/2025, RDL 6/2023 y Negativas</h3>
+            <p>Entrena preguntas con reformas recientes, plazos críticos y trampas de lectura ("Señale la incorrecta").</p>
+          </div>
+          <button class="btn btn-warn" onclick="startSpecialMode('traps')">Entrenar Trampas</button>
+        </div>
+
+        <div class="mode-box">
+          <div>
+            <span class="pill pill-green">OFICIALES DE CONVOCATORIA</span>
+            <h3 style="margin-top:8px;">Solo Preguntas de Examen Real</h3>
+            <p>Preguntas reales de OEP anteriores ya depuradas y actualizadas a tu temario 2027.</p>
+          </div>
+          <button class="btn btn-success" onclick="startSpecialMode('official')">Entrenar Oficiales</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA 2: SELECTOR POR TEMA (1-37) -->
+  <section id="view-topics" class="view">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h2>Temario Oficial (Temas 1 al 37)</h2>
+          <p style="font-size:13px;color:var(--muted);">Objetivo de cobertura: <strong>100 preguntas verificadas por tema</strong> extraídas exclusivamente de tus PDFs.</p>
+        </div>
+        <div class="controls-row">
+          <select id="topic-part-filter" onchange="renderTopics()">
+            <option value="all">Todos los temas (1–37)</option>
+            <option value="1">Bloque Jurídico (Temas 1–31)</option>
+            <option value="3">Bloque Ofimática (Temas 32–37)</option>
+            <option value="loaded">Solo temas con preguntas cargadas</option>
+          </select>
+        </div>
+      </div>
+      <div class="topic-grid" id="topic-grid"></div>
+    </div>
+  </section>
+
+  <!-- VISTA 3: ZONA DE EXAMEN -->
+  <section id="view-exam" class="view">
+    <div class="exam-topbar">
+      <div>
+        <div style="font-size:15px;font-weight:700;" id="exam-title">Test en curso</div>
+        <div style="font-size:12px;color:var(--muted);" id="exam-subtitle">Pregunta 1 de 25</div>
+      </div>
+      <div class="controls-row">
+        <div class="timer" id="exam-timer">00:00</div>
+        <button class="btn btn-outline btn-sm" onclick="cancelExam()">Salir</button>
+        <button class="btn btn-success" onclick="finishExam()">Corregir y Auditar</button>
+      </div>
+    </div>
+
+    <div class="exam-split" id="exam-split">
+      <div class="case-panel" id="case-panel" style="display:none;">
+        <h3 id="case-title"></h3>
+        <div class="case-text" id="case-text"></div>
+      </div>
+
+      <div>
+        <div class="q-card">
+          <div class="q-meta" id="q-meta"></div>
+          <div class="q-text" id="q-text"></div>
+
+          <div class="confidence-bar">
+            <label>Nivel de seguridad (para tu Auditoría de Técnica de Examen):</label>
+            <div class="conf-options">
+              <button class="conf-btn" id="conf-sure" onclick="setConfidence('sure')">Segura (90–100%)</button>
+              <button class="conf-btn" id="conf-5050" onclick="setConfidence('5050')">Duda entre 2 (50/50)</button>
+              <button class="conf-btn" id="conf-guess" onclick="setConfidence('guess')">Duda entre 3 o 4</button>
+              <button class="conf-btn" id="conf-blank" onclick="setConfidence('blank')">Dejar en blanco</button>
+            </div>
+          </div>
+
+          <div class="options-list" id="q-options"></div>
+
+          <div style="display:flex;justify-content:space-between;margin-top:18px;gap:10px;">
+            <button class="btn btn-outline" id="btn-prev" onclick="moveQuestion(-1)">← Anterior</button>
+            <button class="btn btn-primary" id="btn-next" onclick="moveQuestion(1)">Siguiente →</button>
+          </div>
+
+          <div class="q-nav-grid" id="q-nav-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA 4: AUDITORÍA DE TÉCNICA DE EXAMEN -->
+  <section id="view-audit" class="view">
+    <div class="audit-banner" id="audit-banner"></div>
+    <div class="kpi-grid" id="audit-kpis"></div>
+
+    <div class="card">
+      <h2>Auditoría del Preparador (Técnica de Examen y Eficiencia)</h2>
+      <div id="audit-diagnostics"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <h2>Revisión Pregunta a Pregunta</h2>
+        <div class="controls-row">
+          <select id="review-filter" onchange="renderAuditReview()">
+            <option value="all">Todas las preguntas</option>
+            <option value="wrong">Solo fallos</option>
+            <option value="blank">Solo en blanco</option>
+            <option value="correct">Solo aciertos</option>
+          </select>
+          <button class="btn btn-primary" onclick="switchView('dashboard')">Volver al Entrenador</button>
+        </div>
+      </div>
+      <div id="audit-review-list"></div>
+    </div>
+  </section>
+
+  <!-- VISTA 5: ESTADÍSTICAS AVANZADAS + HISTORIAL -->
+  <section id="view-stats" class="view">
+    <div class="kpi-grid" id="stats-global-kpis"></div>
+
+    <div class="card">
+      <h2>Evolución de Nota Neta (0–10)</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Línea verde: objetivo de plaza (7,5). Línea gris discontinua: corte mínimo (5,0).</p>
+      <div class="chart-wrap" id="stats-chart"></div>
+    </div>
+
+    <div class="card">
+      <h2>Radiografía Acumulada de Técnica de Examen</h2>
+      <div id="stats-technique"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mapa de Dominio por Tema (ordenado de más débil a más fuerte)</h2>
+      <div id="stats-mastery"></div>
+    </div>
+
+    <div class="card">
+      <h2>Historial Completo de Sesiones</h2>
+      <div id="history-container"></div>
+    </div>
+  </section>
+
+  <!-- VISTA 6: GESTOR DE BANCO JSON (BLINDADO) -->
+  <section id="view-bank" class="view">
+    <div class="card">
+      <h2>Importar Bloques JSON Blindado (auto-limpieza + guardado automático en la nube)</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+        Pega aquí uno o varios bloques JSON generados por tu preparador IA (aunque lleven texto o citas al final, el importador los limpia automáticamente) o sube un archivo <code>.json</code>. Si tienes la Nube conectada, se guardará al instante.
+      </p>
+      <textarea id="json-input" rows="7" style="width:100%;font-family:monospace;font-size:12px;" placeholder='[{"topic": 11, "examPart": 1, "question": "...", "options": ["A","B","C","D"], "correct": 0, "article": "Art. 440 LOPJ", "explanation": "..."}]'></textarea>
+      <div class="controls-row" style="margin-top:10px;">
+        <button class="btn btn-primary" onclick="importFromTextarea()">Importar y Guardar</button>
+        <label class="btn btn-outline" style="cursor:pointer;">
+          Subir archivo .json
+          <input type="file" accept=".json" style="display:none;" onchange="importFromFile(event)">
+        </label>
+        <button class="btn btn-outline" onclick="exportBackup()">Exportar Backup Completo (.json)</button>
+        <button class="btn btn-outline" onclick="exportBankOnly()">Exportar Solo Banco (.json)</button>
+        <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="resetAllData()">Restaurar datos iniciales</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cobertura por Tema (Objetivo: 100 preguntas / tema)</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+        Pulsa <strong>Copiar prompt Fase 2</strong> en cualquier tema para pedir el siguiente bloque de 25 preguntas extraídas estrictamente de tus PDFs.
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tema</th>
+              <th>Título</th>
+              <th>Cargadas / 100</th>
+              <th>Progreso</th>
+              <th>Acción Fase 2</th>
+            </tr>
+          </thead>
+          <tbody id="bank-coverage-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA 7: NUBE (FIREBASE FIRESTORE) -->
+  <section id="view-cloud" class="view">
+    <div class="card">
+      <h2>Sincronización Automática en la Nube (Firebase Firestore — Gratis)</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px;">
+        Conecta tu base de datos gratuita de Firebase para que cada bloque JSON que importes y cada examen que hagas se guarde automáticamente en la nube y se sincronice entre tu ordenador, tablet y móvil.
+      </p>
+
+      <div id="cloud-status-box" class="coach-box">
+        <h4>Estado actual: Solo almacenamiento local</h4>
+        <p>Tus datos se guardan en este navegador. Configura Firebase abajo para activar la sincronización automática multi-dispositivo.</p>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;">
+          1. Identificador de tu perfil (usa el mismo en móvil y PC):
+        </label>
+        <input type="text" id="cloud-sync-id" style="width:100%;max-width:360px;" placeholder="ej: miriam-tramitacion-2027" value="mi-oposicion-2027">
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;">
+          2. Pega aquí tu <code>firebaseConfig</code> (tal cual te lo da Firebase Console):
+        </label>
+        <textarea id="cloud-config-input" rows="7" style="width:100%;font-family:monospace;font-size:12px;" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "tu-proyecto.firebaseapp.com",
+  "projectId": "tu-proyecto",
+  "storageBucket": "tu-proyecto.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+      </div>
+
+      <div class="controls-row">
+        <button class="btn btn-primary" onclick="connectFirebaseFromUI()">Conectar y Sincronizar Nube</button>
+        <button class="btn btn-success" id="btn-cloud-push" onclick="syncAllToCloud(true)" disabled>Subir todo ahora ⬆️</button>
+        <button class="btn btn-outline" id="btn-cloud-pull" onclick="pullFromCloud(true)" disabled>Descargar de la Nube ⬇️</button>
+        <button class="btn btn-danger btn-sm" id="btn-cloud-disconnect" onclick="disconnectCloud()" disabled style="margin-left:auto;">Desconectar Nube</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Guía rápida (3 minutos) para activar tu Nube Gratuita</h2>
+      <ol class="step-list">
+        <li>Entra en <strong>console.firebase.google.com</strong> con tu cuenta de Google y pulsa <strong>Crear proyecto</strong> (ej. <code>opotactica-2027</code>).</li>
+        <li>En el menú izquierdo, entra en <strong>Compilación → Firestore Database → Crear base de datos</strong>, elige ubicación <code>eur3 (europe-west)</code> y selecciona <strong>Modo de prueba</strong>.</li>
+        <li>Vuelve a la página principal del proyecto, pulsa el icono web <strong>&lt;/&gt;</strong>, ponle nombre (ej. <code>web</code>) y copia el bloque <code>firebaseConfig</code>.</li>
+        <li>Pégalo arriba, elige tu identificador de perfil y pulsa <strong>Conectar y Sincronizar Nube</strong>. ¡Listo! A partir de aquí todo se guarda solo.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TOPICS = [{"id": 1, "part": 1, "title": "La Constitución Española de 1978. La Corona. Las Cortes Generales. El Tribunal Constitucional"}, {"id": 2, "part": 1, "title": "Derechos humanos e igualdad efectiva (LO 3/2007, LO 1/2004, Ley 15/2022)"}, {"id": 3, "part": 1, "title": "El Gobierno y la Administración (Ley 50/1997, Ley 40/2015)"}, {"id": 4, "part": 1, "title": "Organización territorial del Estado. Comunidades Autónomas y Administración Local"}, {"id": 5, "part": 1, "title": "La Unión Europea: Instituciones y competencias"}, {"id": 6, "part": 1, "title": "El Poder Judicial. El CGPJ. El Ministerio Fiscal"}, {"id": 7, "part": 1, "title": "Organización y competencia de los Tribunales (TS, AN, TSJ, AP)"}, {"id": 8, "part": 1, "title": "Tribunales de Instancia y Juzgados de Paz (LO 1/2025)"}, {"id": 9, "part": 1, "title": "Carta de Derechos de los Ciudadanos ante la Justicia. Transparencia y Protección de Datos"}, {"id": 10, "part": 1, "title": "La Oficina Judicial y las Nuevas Tecnologías (RDL 6/2023, EJE, TEJU)"}, {"id": 11, "part": 1, "title": "El Letrado de la Administración de Justicia (LOPJ y RD 1608/2005)"}, {"id": 12, "part": 1, "title": "Cuerpos Generales y Especiales al servicio de la Administración de Justicia"}, {"id": 13, "part": 1, "title": "Estatuto, situaciones administrativas, provisión y régimen disciplinario"}, {"id": 14, "part": 1, "title": "Libertad sindical, representación y prevención de riesgos laborales"}, {"id": 15, "part": 1, "title": "Los procedimientos declarativos en la LEC (Disposiciones comunes)"}, {"id": 16, "part": 1, "title": "Juicio Ordinario, Juicio Verbal y Procedimiento Testigo (LEC)"}, {"id": 17, "part": 1, "title": "La ejecución forzosa y medidas cautelares en el proceso civil (LEC)"}, {"id": 18, "part": 1, "title": "Procesos especiales civiles: Familia, División de Herencia, Monitorio y Cambiario"}, {"id": 19, "part": 1, "title": "La Jurisdicción Voluntaria (Ley 15/2015) y Acto de Conciliación"}, {"id": 20, "part": 1, "title": "Procedimientos penales: Ordinario, Abreviado y Tribunal del Jurado"}, {"id": 21, "part": 1, "title": "Juicios Rápidos, Delitos Leves y Ejecución Penal (LECrim)"}, {"id": 22, "part": 1, "title": "Proceso Contencioso-Administrativo: Ordinario, Abreviado, Recursos y Especiales (LJCA)"}, {"id": 23, "part": 1, "title": "El Proceso Laboral: Principios, Competencia, Ordinario, Monitorio y Modalidades (LJS)"}, {"id": 24, "part": 1, "title": "Los Recursos en los órdenes Civil y Penal. Depósito para recurrir (DA 15ª LOPJ)"}, {"id": 25, "part": 1, "title": "Actuaciones Judiciales I: Lugar, tiempo, forma, presencia telemática y nulidad"}, {"id": 26, "part": 1, "title": "Actuaciones Judiciales II: Dación de cuenta, vistas, caducidad, incidentes y recusación"}, {"id": 27, "part": 1, "title": "Actuaciones Judiciales III: Auxilio judicial, exhortos y Cooperación Internacional"}, {"id": 28, "part": 1, "title": "Actuaciones Judiciales IV: Actos de comunicación y nuevas tecnologías"}, {"id": 29, "part": 1, "title": "El Registro Civil (Ley 20/2011): Estructura, oficinas, principios y asientos"}, {"id": 30, "part": 1, "title": "Las inscripciones del Registro Civil, certificaciones, recursos y expedientes"}, {"id": 31, "part": 1, "title": "El Archivo Judicial y las Juntas de Expurgo (RD 937/2003)"}, {"id": 32, "part": 3, "title": "Informática básica: Hardware, Software y Seguridad Informática"}, {"id": 33, "part": 3, "title": "Sistema Operativo Windows 10 y Explorador de Archivos"}, {"id": 34, "part": 3, "title": "Procesador de textos: Microsoft Word 365"}, {"id": 35, "part": 3, "title": "Hojas de cálculo (Ofimática - pendiente PDF temario)"}, {"id": 36, "part": 3, "title": "Correo electrónico: Microsoft Outlook 365"}, {"id": 37, "part": 3, "title": "La Red Internet: Historia, protocolos, navegadores y servicios"}];
+const CASES = [{"id": "caso-2025-divorcio", "title": "Caso Práctico Oficial 2025 — Divorcio Contencioso y Medidas (LEC)", "year": "OEP 2024 (Realizado en 2025)", "topic": 18, "text": "Dª Lucía Álvarez Sotero contrajo matrimonio con D. Eduardo García Pelayo, en fecha 25 de marzo de 2015 en la ciudad de Madrid, no habiendo otorgado capitulaciones matrimoniales, compartiendo domicilio conyugal en Navalcarnero (Madrid). De dicho matrimonio nacen dos hijos, uno en el año 2018 y otro en el año 2021.\n\nD. Eduardo García Pelayo se desplaza por motivos laborales a Barcelona y Dª Lucía Álvarez Sotero traslada su residencia junto a sus dos hijos a Móstoles (Madrid).\n\nDª Lucía pretende presentar demanda de divorcio contencioso frente a D. Eduardo. En la demanda se solicitan como medidas definitivas: la disolución del régimen económico de gananciales, la atribución de la guarda y custodia de los hijos menores, el ejercicio de la patria potestad conjunta por ambos progenitores, una pensión de alimentos a favor de los hijos habidos del matrimonio (de 7 y 4 años respectivamente) de 400 euros mensuales a favor de cada uno de ellos, revalorizable conforme al IPC, el abono de los gastos extraordinarios por mitad entre ambos progenitores, el pago del 50% del préstamo hipotecario que grava la vivienda familiar, y la atribución del uso de la vivienda familiar a los hijos y progenitor custodio, así como régimen de visitas de fines de semana alternos y vacaciones por mitad entre ambos progenitores.\n\nEn el otrosí primero del suplico de la demanda solicita medidas provisionales.\n\nAdmitida a trámite la demanda formulada por la esposa, se emplaza al demandado y éste formula reconvención, solicitando que la pensión de alimentos sea de 200 euros mensuales para cada uno de los hijos, y que el régimen de visitas sea de fines de semana alternos desde el viernes hasta el lunes.\n\nTras los trámites legales oportunos, se dicta sentencia decretando la disolución del matrimonio por divorcio, la disolución del régimen económico matrimonial y estableciendo las medidas definitivas de conformidad con lo solicitado por la parte demandante."}, {"id": "caso-2024-vsm", "title": "Caso Práctico Oficial 2024 — Juicio Rápido VSM, Orden de Protección y Divorcio", "year": "OEP 2023 (Realizado en 2024)", "topic": 21, "text": "Dª Eva R.V. y D. Miguel M.L. contrajeron matrimonio el 18 de junio de 2007, tienen dos hijas comunes, nacidas en los años 2008 y 2009, y conviven en el domicilio familiar, sito en la localidad de Navalcarnero (Madrid).\n\nEl día 2 de octubre de 2023, D. Miguel, que esperaba a su mujer a la salida de su trabajo en Madrid, se dirigió a ella diciéndole \"como te vuelva a ver tontear con ese tío, te mato\". Inmediatamente después Dª Eva formula denuncia policial.\n\nEl día 3 de octubre la policía presenta, en horas de audiencia, en la Sección de Violencia sobre la Mujer (VSM) de Navalcarnero atestado de juicio rápido con detenido, que contiene solicitud de orden de protección integral.\n\nEn el mismo día 3 de octubre, incoadas diligencias urgentes y practicadas las suficientes, se celebra comparecencia de preparación de juicio oral del procedimiento para el enjuiciamiento rápido de determinados delitos.\n\nTambién, el mismo día, por medio de auto, se dicta orden de protección integral en favor de la víctima, que incorpora medidas cautelares tanto penales como civiles.\n\nDiez días después se dicta sentencia condenatoria en la Sección de lo Penal competente imponiendo a D. Miguel, entre otras, las penas de prohibición de aproximarse a la víctima y comunicarse con ella por tiempo de 18 meses.\n\nPasados dos meses, Dª Eva presenta demanda de divorcio contencioso contra su marido, solicitando la disolución del matrimonio y medidas definitivas.\n\nEl día 9 de abril de 2024 se dicta sentencia de divorcio."}];
+const INITIAL_QUESTIONS = [{"id": "oep24-01", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Cuando el Rey fuere menor de edad, si no hubiere ninguna persona a quien corresponda la regencia:", "options": ["Ésta será nombrada por la Casa Real, y se compondrá de una, tres o cinco personas.", "Ésta será nombrada por las Cortes Generales, y se compondrá de una, tres o cinco personas.", "No será necesario nombrar regente.", "Ejercerá la regencia quien hubiere nombrado el Rey difunto en su testamento."], "correct": 1, "article": "Art. 59.3 CE (OEP 2024, Preg. 1)", "explanation": "Si no hubiere ninguna persona a quien corresponda la Regencia, ésta será nombrada por las Cortes Generales y se compondrá de una, tres o cinco personas."}, {"id": "oep24-02", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "¿Cuáles son los períodos ordinarios de sesiones de las Cámaras?", "options": ["El primero, de febrero a junio, y el segundo, de septiembre a diciembre.", "Se reunirán a petición del Gobierno, de la Diputación Permanente o de la mayoría absoluta.", "El primero, de septiembre a diciembre, y el segundo, de febrero a junio.", "No hay períodos ordinarios de sesiones fijos."], "correct": 2, "article": "Art. 73.1 CE (OEP 2024, Preg. 2)", "explanation": "Las Cámaras se reúnen anualmente en dos períodos ordinarios: el primero de septiembre a diciembre y el segundo de febrero a junio."}, {"id": "oep24-05", "topic": 3, "examPart": 1, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "Según la Ley 40/2015, de Régimen Jurídico del Sector Público, ¿cuál de los siguientes no es un órgano directivo?", "options": ["Los Subsecretarios.", "Los Secretarios de Estado.", "Los Secretarios Generales.", "Los Secretarios Generales Técnicos."], "correct": 1, "article": "Art. 55.3 LRJSP (OEP 2024, Preg. 5)", "explanation": "En la Administración General del Estado, los Ministros y los Secretarios de Estado son órganos superiores, no órganos directivos."}, {"id": "oep24-08", "topic": 5, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según el artículo 4 del Tratado de Funcionamiento de la Unión Europea, la Unión Europea tiene competencia compartida en el siguiente ámbito:", "options": ["Unión aduanera.", "Política monetaria.", "Política pesquera común.", "Espacio de libertad, seguridad y justicia."], "correct": 3, "article": "Art. 4.2 TFUE (OEP 2024, Preg. 8)", "explanation": "Unión aduanera, política monetaria (euro) y política pesquera común son exclusivas; el espacio de libertad, seguridad y justicia es competencia compartida."}, {"id": "oep24-09", "topic": 6, "examPart": 1, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "La condición de Jueces o Magistrados se perderá por las siguientes causas (Señale la respuesta incorrecta):", "options": ["Por pérdida de la nacionalidad española.", "Por jubilación.", "Por la condena a pena privativa de libertad por razón de delito imprudente.", "En virtud de sanción disciplinaria de separación de la Carrera Judicial."], "correct": 2, "article": "Art. 379 LOPJ (OEP 2024, Preg. 9)", "explanation": "La pérdida de la condición judicial se produce por condena a pena privativa de libertad por razón de delito doloso, no imprudente."}, {"id": "oep24-15", "topic": 7, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "La Audiencia Nacional estará integrada por las siguientes Salas:", "options": ["De lo civil, de lo penal, de lo contencioso-administrativo y de lo social.", "De apelación, de lo civil, de lo penal y de lo contencioso-administrativo.", "De lo civil, de lo penal, de lo contencioso-administrativo, de lo social y de lo militar.", "De apelación, de lo penal, de lo contencioso-administrativo y de lo social."], "correct": 3, "article": "Art. 64.1 LOPJ (OEP 2024, Preg. 15)", "explanation": "La Audiencia Nacional carece de Sala de lo Civil; se integra por las Salas de Apelación, de lo Penal, de lo Contencioso-Administrativo y de lo Social."}, {"id": "oep24-26", "topic": 10, "examPart": 1, "isOfficial": true, "trapTag": "Reforma RDL 6/2023", "question": "El Tablón Edictal Judicial Único, según el Real Decreto-ley 6/2023, será publicado electrónicamente por:", "options": ["El Boletín o Diario Oficial de la Comunidad Autónoma o de la provincia respectiva.", "El Boletín de la Comunidad Autónoma y, simultáneamente, en la Agencia Estatal BOE.", "La Agencia Estatal BOE y, simultáneamente, en el Punto de Acceso General de la Administración de Justicia.", "La Agencia Estatal Boletín Oficial del Estado."], "correct": 3, "article": "RDL 6/2023 (OEP 2024, Preg. 26)", "explanation": "El Tablón Edictal Judicial Único (TEJU) es publicado electrónicamente por la Agencia Estatal Boletín Oficial del Estado."}, {"id": "oep24-34", "topic": 13, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "En la excedencia voluntaria por cuidado de familiares se reservará al personal funcionario (Señale la respuesta correcta):", "options": ["El puesto de trabajo durante cuatro años.", "El puesto de trabajo durante tres años.", "El puesto de trabajo durante al menos dos años, y, transcurrido ese período de tiempo, en un puesto de la misma localidad.", "No tiene reserva de puesto de trabajo."], "correct": 2, "article": "Art. 509 LOPJ (OEP 2024, Preg. 34)", "explanation": "Durante los dos primeros años se reserva el mismo puesto de trabajo; transcurrido ese período, la reserva lo será a un puesto en la misma localidad y de igual retribución."}, {"id": "oep24-43", "topic": 16, "examPart": 1, "isOfficial": true, "trapTag": "Reforma RDL 6/2023", "question": "Según el artículo 438 bis.2 de la LEC, hasta que se dicte sentencia firme en el procedimiento identificado como testigo, dada cuenta y examinado el asunto:", "options": ["El tribunal podrá dictar providencia acordando la suspensión del curso de las actuaciones.", "El LAJ podrá, mediante diligencia de ordenación, acordar la suspensión.", "El LAJ podrá dictar decreto acordando la suspensión.", "El tribunal podrá dictar auto acordando la suspensión del curso de las actuaciones."], "correct": 3, "article": "Art. 438 bis.2 LEC (OEP 2024, Preg. 43)", "explanation": "La suspensión del procedimiento hasta que recaiga sentencia firme en el procedimiento testigo se acuerda por el tribunal mediante auto (recurrible en apelación preferente)."}, {"id": "t11-01", "topic": 11, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 441.2 de la LOPJ, ¿qué tiempo de desempeño de puestos de trabajo exige la consolidación de la categoría personal en el Cuerpo de Letrados de la Administración de Justicia?", "options": ["3 años continuados o 5 con interrupción.", "5 años continuados o 7 con interrupción.", "5 años continuados o 10 con interrupción.", "2 años continuados o 4 con interrupción."], "correct": 1, "article": "Art. 441.2 LOPJ", "explanation": "La consolidación de la categoría personal exige el desempeño de puestos de trabajo correspondientes a dicha categoría al menos durante 5 años continuados o 7 con interrupción."}, {"id": "t11-02", "topic": 11, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "De acuerdo con el artículo 442.2 de la LOPJ (modificado por la LO 1/2025), ¿qué porcentaje de plazas equivalente al turno libre se convocará para promoción interna al Cuerpo de LAJ por funcionarios de Gestión Procesal con al menos 2 años de servicios efectivos?", "options": ["El 30%.", "El 50%.", "El 25%.", "El 15%."], "correct": 1, "article": "Art. 442.2 LOPJ", "explanation": "Se convocará un número de plazas equivalente al 50% de las ofrecidas al turno libre para promoción interna por concurso-oposición (el 15% es el límite para el proceso específico extraordinario sin OEP)."}, {"id": "t11-03", "topic": 11, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Conforme al artículo 446 de la LOPJ, ¿quién decide la abstención de un Letrado de la Administración de Justicia y quién resuelve la pieza de recusación?", "options": ["Ambas las resuelve el Juez o Presidente del Tribunal.", "La abstención la decide el Secretario Coordinador Provincial y la pieza de recusación la resuelve el Secretario de Gobierno.", "La abstención la decide el Secretario de Gobierno y la recusación el Secretario General de la Administración de Justicia.", "Ambas las resuelve el Secretario Coordinador Provincial."], "correct": 1, "article": "Art. 446.2 y 3.b) LOPJ", "explanation": "Según el art. 446 LOPJ, la abstención del LAJ se formula por escrito motivado dirigido al Secretario Coordinador Provincial (quien decide), y la pieza de recusación se resuelve por el Secretario de Gobierno."}, {"id": "t11-04", "topic": 11, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según el artículo 456.5 de la LOPJ, ¿cómo se denominan las resoluciones de carácter gubernativo que dictan los Letrados de la Administración de Justicia?", "options": ["Decretos.", "Diligencias de ordenación.", "Acuerdos.", "Providencias."], "correct": 2, "article": "Art. 456.5 LOPJ", "explanation": "Las resoluciones procesales del LAJ son diligencias (ordenación, constancia, comunicación o ejecución) y decretos; las de carácter gubernativo se denominan acuerdos."}, {"id": "t11-05", "topic": 11, "examPart": 1, "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "De conformidad con los artículos 464.3 y 466.1 de la LOPJ (modificados por la LO 1/2025), ¿cuál es el tiempo máximo que se puede ocupar el mismo puesto de Secretario de Gobierno o de Secretario Coordinador Provincial?", "options": ["5 años improrrogables.", "No se podrá ocupar más de 10 años el mismo puesto.", "8 años como máximo.", "No existe límite temporal si son renovados."], "correct": 1, "article": "Arts. 464.3 y 466.1 LOPJ", "explanation": "La LO 1/2025 establece que no se podrá ocupar más de 10 años el mismo puesto tanto de Secretario de Gobierno como de Secretario Coordinador Provincial."}, {"id": "t11-06", "topic": 11, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Según el artículo 469.2 de la LOPJ, ¿qué órgano es competente para imponer al Cuerpo de Letrados de la Administración de Justicia la sanción disciplinaria de multa (de hasta 3.000 euros por falta grave)?", "options": ["El Ministro de Justicia.", "El Secretario General de la Administración de Justicia.", "El Secretario de Gobierno.", "El Secretario Coordinador Provincial."], "correct": 1, "article": "Art. 469.2.b) LOPJ", "explanation": "Apercibimiento: Secretario General, Secretario de Gobierno o Secretario Coordinador; Multa: Secretario General de la Administración de Justicia; Suspensión, traslado forzoso, separación y cese: Ministro de Justicia."}, {"id": "t17-01", "topic": 17, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 730.2 de la LEC, cuando se solicitan y acuerdan medidas cautelares antes de la demanda por razones de urgencia o necesidad, ¿en qué plazo deberá presentarse la demanda ante el mismo Tribunal para que las medidas no queden sin efecto?", "options": ["En los 10 días siguientes a su adopción.", "En los 20 días siguientes a su adopción.", "En los 30 días siguientes a su adopción.", "En el plazo de 1 mes desde su notificación."], "correct": 1, "article": "Art. 730.2 LEC", "explanation": "Las medidas cautelares acordadas antes de la demanda quedarán sin efecto si esta no se presenta ante el mismo Tribunal en los 20 días siguientes a su adopción."}, {"id": "t17-02", "topic": 17, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "De acuerdo con los artículos 733.2 y 739 de la LEC, cuando el tribunal acuerda medidas cautelares sin previa audiencia del demandado:", "options": ["Cabe recurso de apelación directo en el plazo de 20 días.", "Cabe recurso de reposición en el plazo de 5 días.", "No cabrá recurso alguno, pudiendo el demandado formular oposición en el plazo de 20 días desde la notificación del auto.", "No cabrá recurso alguno, pudiendo formular oposición en el plazo de 10 días."], "correct": 2, "article": "Arts. 733.2 y 739 LEC", "explanation": "Contra el auto que acuerda medidas cautelares inaudita parte no cabe recurso alguno; el demandado puede formular oposición en el plazo de 20 días desde su notificación."}, {"id": "t17-03", "topic": 17, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "Según el artículo 727.5 de la LEC (modificado por la LO 1/2025), además de la anotación preventiva de demanda, ¿de qué otras actuaciones cabe acordar anotación preventiva cuando se refieran a bienes o derechos susceptibles de inscripción en Registros públicos?", "options": ["Exclusivamente de demandas ejecutivas.", "De inicio de un medio de solución de controversias, arbitrajes y litigios extranjeros.", "Únicamente de laudos arbitrales firmes.", "De diligencias preliminares y actos de conciliación."], "correct": 1, "article": "Art. 727.5 LEC", "explanation": "Tras la LO 1/2025, el art. 727.5 LEC incluye la anotación preventiva de demanda, o de inicio de un medio de solución de controversias, arbitrajes y litigios extranjeros."}, {"id": "oep24-46", "topic": 17, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "En la subasta de bienes inmuebles, si la mejor postura fuera igual o superior al 70 por ciento del valor por el que el bien hubiere salido a subasta, ¿en qué plazo deberá consignar el mejor postor la diferencia entre lo depositado y el precio total del remate?", "options": ["En un plazo de 10 días.", "En un plazo de 20 días.", "En un plazo de 40 días.", "En un plazo de 30 días."], "correct": 2, "article": "Art. 670.1 LEC (OEP 2024, Preg. 46)", "explanation": "En la subasta de bienes inmuebles el plazo de consignación del resto del precio es de 40 días (frente a los 10 días de los bienes muebles)."}, {"id": "oep24-50", "topic": 17, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "En el supuesto de ejecución de vivienda habitual, las costas exigibles al deudor ejecutado no podrán superar:", "options": ["El 2% de la cantidad que se reclame en la demanda ejecutiva.", "El 5% de la cantidad que se reclame en la demanda ejecutiva.", "El 10% de la cantidad que se reclame en la demanda ejecutiva.", "El 30% de la cantidad que se reclame en la demanda ejecutiva."], "correct": 1, "article": "Art. 575.1 bis LEC (OEP 2024, Preg. 50)", "explanation": "En la ejecución de vivienda habitual, las costas exigibles al deudor ejecutado no podrán superar el 5 por cien de la cantidad que se reclame en la demanda ejecutiva."}, {"id": "t18-01", "topic": 18, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con el artículo 753.1 de la LEC, en los procesos especiales del Título I del Libro IV (capacidad, filiación, matrimonio y menores), ¿qué plazo se concede para contestar a la demanda?", "options": ["10 días, por tramitarse por el juicio verbal.", "20 días.", "15 días.", "5 días si hay menores implicados."], "correct": 1, "article": "Art. 753.1 LEC", "explanation": "Aunque se sustancian por los trámites del juicio verbal, el art. 753.1 LEC establece un plazo especial de emplazamiento de 20 días para contestar a la demanda."}, {"id": "t18-02", "topic": 18, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 763.1 de la LEC, en los casos de internamiento no voluntario urgente por razón de trastorno psíquico, ¿en qué plazos debe el centro dar cuenta al tribunal y este ratificar la medida?", "options": ["Dar cuenta en 24 horas y ratificación en el plazo máximo de 72 horas desde que llegue a conocimiento del tribunal.", "Dar cuenta en 48 horas y ratificación en 5 días.", "Dar cuenta en 12 horas y ratificación en 24 horas.", "Dar cuenta en 72 horas y ratificación en 72 horas."], "correct": 0, "article": "Art. 763.1 LEC", "explanation": "El responsable del centro debe dar cuenta al tribunal dentro de las 24 horas, y la ratificación judicial debe efectuarse en el plazo máximo de 72 horas desde que el internamiento llegue a conocimiento del tribunal."}, {"id": "t18-03", "topic": 18, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Conforme al artículo 818.2 de la LEC, si el deudor formula oposición en un proceso monitorio cuya cuantía excede de 15.000 euros (salvo rentas de arrendamiento o LPH), ¿de qué plazo dispone el peticionario para interponer la demanda de juicio ordinario?", "options": ["10 días desde el traslado de la oposición.", "20 días desde el traslado de la oposición.", "1 mes desde el traslado del escrito de oposición.", "2 meses desde el decreto de terminación."], "correct": 2, "article": "Art. 818.2 LEC", "explanation": "Si la reclamación excede de la cuantía del juicio verbal (15.000 €), el acreedor dispone de 1 mes desde el traslado de la oposición para interponer demanda de juicio ordinario."}, {"id": "t18-04", "topic": 18, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según los artículos 821.2 y 823.1 de la LEC, en el juicio cambiario el plazo de requerimiento de pago al deudor y el plazo para personarse y solicitar el alzamiento del embargo negando categóricamente la firma o alegando falta absoluta de representación son, respectivamente:", "options": ["20 días y 10 días.", "10 días y 5 días.", "10 días y 10 días.", "5 días y 3 días."], "correct": 1, "article": "Arts. 821.2 y 823.1 LEC", "explanation": "En el juicio cambiario se requiere de pago al deudor por 10 días (mismo plazo para formular demanda de oposición), y el plazo para pedir el alzamiento del embargo preventivo negando la firma o representación es de 5 días."}, {"id": "t19-01", "topic": 19, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Según el artículo 17.3 de la Ley 15/2015 de Jurisdicción Voluntaria (LJV), ¿con qué antelación mínima deben ser citados los interesados a la comparecencia y en qué plazo deben formular oposición si desean hacerlo?", "options": ["Con al menos 10 días de antelación; oposición en los 3 días siguientes.", "Con al menos 15 días de antelación; oposición en los 5 días siguientes a la citación.", "Con al menos 20 días de antelación; oposición en los 10 días siguientes.", "Con al menos 5 días de antelación; oposición en el mismo acto de la comparecencia."], "correct": 1, "article": "Art. 17.3 LJV", "explanation": "Los interesados serán citados con al menos 15 días de antelación y, si alguno va a formular oposición, deberá hacerlo en los 5 días siguientes a su citación."}, {"id": "t19-02", "topic": 19, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con el artículo 21 de la LJV, ¿cuándo se tendrá por abandonado (caducado) un expediente de jurisdicción voluntaria y qué recurso cabe contra el decreto del LAJ que la declare?", "options": ["A los 6 meses sin actividad de los interesados; cabe recurso de revisión.", "A los 3 meses sin actividad; cabe recurso de reposición.", "Al año sin actividad; cabe recurso de apelación.", "A los 6 meses; no cabe recurso alguno."], "correct": 0, "article": "Art. 21.1 y 3 LJV", "explanation": "El expediente caduca a los 6 meses desde la última notificación practicada sin actividad promovida por los interesados. Contra el decreto del LAJ declarando la caducidad solo cabe recurso de revisión."}, {"id": "t19-03", "topic": 19, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con el artículo 142 de la LJV, en el acto de conciliación, ¿qué plazo mínimo debe mediar entre la citación y el acto, y cuál es el plazo máximo desde la admisión de la solicitud?", "options": ["Al menos 3 días entre citación y acto; máximo 15 días desde la admisión.", "Al menos 5 días entre citación y acto; máximo 10 días desde la admisión.", "Al menos 5 días entre citación y acto; máximo 20 días desde la admisión.", "Al menos 10 días entre citación y acto; máximo 1 mes desde la admisión."], "correct": 1, "article": "Art. 142.2 LJV", "explanation": "Entre la citación y el acto de conciliación deben mediar al menos 5 días, y en ningún caso podrá demorarse su celebración más de 10 días desde la admisión de la solicitud."}, {"id": "t19-04", "topic": 19, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 148.2 de la LJV, ¿en qué plazo deberá interponerse la demanda ejercitando la acción de nulidad contra lo convenido en un acto de conciliación?", "options": ["En el plazo de 10 días desde la celebración.", "En el plazo de 15 días desde que se celebró la conciliación.", "En el plazo de 20 días desde la notificación del decreto.", "En el plazo de 1 mes desde la celebración."], "correct": 1, "article": "Art. 148.2 LJV", "explanation": "Contra lo convenido en conciliación solo cabe acción de nulidad por las causas que invalidan los contratos, debiendo interponerse en el plazo de 15 días desde su celebración."}, {"id": "t20-01", "topic": 20, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Conforme al artículo 324.1 de la LECrim, la investigación judicial se desarrollará en un plazo máximo de:", "options": ["6 meses desde la incoación de la causa, prorrogables por otros 6 meses.", "12 meses desde la incoación de la causa, prorrogables sucesivamente por períodos iguales o inferiores a 6 meses.", "18 meses desde la incoación de la causa, improrrogables.", "12 meses, con una única prórroga de 12 meses."], "correct": 1, "article": "Art. 324.1 LECrim", "explanation": "El plazo máximo de investigación judicial es de 12 meses desde la incoación, pudiendo acordar el juez prórrogas sucesivas mediante auto motivado por períodos iguales o inferiores a 6 meses."}, {"id": "t20-02", "topic": 20, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "De acuerdo con la Disposición Adicional 9ª de la LECrim (introducida por la LO 1/2025), la resolución judicial que acuerde la remisión a los servicios de justicia restaurativa fijará un plazo máximo para su desarrollo que no podrá exceder de:", "options": ["2 meses improrrogables.", "3 meses prorrogables por un plazo igual.", "6 meses improrrogables.", "1 mes prorrogable por otro mes."], "correct": 1, "article": "D.A. 9ª.6 LECrim", "explanation": "El plazo máximo para el desarrollo del procedimiento de justicia restaurativa no podrá exceder de 3 meses, prorrogables por un plazo igual."}, {"id": "t20-03", "topic": 20, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "Según el artículo 787.1 de la LECrim (redacción dada por la LO 1/2025), para que pueda celebrarse el juicio oral en el Procedimiento Abreviado en ausencia injustificada del acusado debidamente citado, se requiere respecto a las penas solicitadas:", "options": ["Que la pena solicitada no exceda de 1 año de prisión o 3 años si es de distinta naturaleza.", "Que la pena más grave solicitada no exceda de 2 años de privación de libertad (o 6 años si es de distinta naturaleza, o multa de cualquier cuantía) y que, tratándose de penas privativas de libertad, la suma total de las solicitadas no exceda de 5 años.", "Que la pena solicitada no exceda de 2 años de prisión, sin límite respecto a la suma total de penas.", "Que la pena solicitada no exceda de 3 años de prisión o 6 años si es de distinta naturaleza."], "correct": 1, "article": "Art. 787.1 LECrim", "explanation": "La LO 1/2025 añadió el requisito acumulativo de que, tratándose de penas privativas de libertad, la suma total de las penas solicitadas no exceda de 5 años."}, {"id": "oep24-64", "topic": 20, "examPart": 1, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "¿Cuál de los siguientes delitos no es competencia del Tribunal del Jurado?", "options": ["Tráfico de influencias.", "Malversación de caudales públicos.", "Fraudes y exacciones ilegales.", "Financiación ilegal de los partidos políticos."], "correct": 3, "article": "Art. 1.2 LOTJ (OEP 2024, Preg. 64)", "explanation": "La financiación ilegal de partidos políticos no figura en el listado tasado del art. 1.2 de la Ley Orgánica del Tribunal del Jurado."}, {"id": "t21-01", "topic": 21, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "Según el artículo 795.1.2ª de la LECrim (modificado por la LO 1/2025), ¿qué nuevos delitos se han incorporado expresamente al ámbito del procedimiento para el enjuiciamiento rápido (Juicios Rápidos)?", "options": ["Los delitos de estafa y apropiación indebida.", "Los delitos de allanamiento de morada (art. 202 CP) y usurpación (art. 245 CP).", "Los delitos contra la Hacienda Pública y la Seguridad Social.", "Los delitos de falsedad documental y cohecho."], "correct": 1, "article": "Art. 795.1.2ª LECrim", "explanation": "La LO 1/2025 añadió las letras i) y j) al art. 795.1.2ª LECrim para incluir los delitos de allanamiento de morada (art. 202 CP) y de usurpación (art. 245 CP)."}, {"id": "t21-02", "topic": 21, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Conforme al artículo 801.1 de la LECrim, para que el Juzgado de Guardia pueda dictar sentencia de conformidad en un Juicio Rápido (con reducción de un tercio de la pena), se requiere respecto a la pena privativa de libertad:", "options": ["Que el delito esté castigado con pena de hasta 5 años de prisión y la pena solicitada reducida en un tercio no supere los 3 años.", "Que el delito esté castigado con pena de hasta 3 años de prisión y la pena solicitada (o suma de penas) reducida en un tercio no supere los 2 años de prisión.", "Que el delito esté castigado con pena de hasta 2 años de prisión en todo caso.", "Que el delito esté castigado con pena de hasta 3 años de prisión, sin límite tras la reducción."], "correct": 1, "article": "Art. 801.1 LECrim", "explanation": "Se exige que no haya acusación particular, que el delito tenga pena de hasta 3 años de prisión (o multa/otra pena hasta 10 años) y que la pena privativa de libertad solicitada, reducida en un tercio, no supere los 2 años."}, {"id": "t21-03", "topic": 21, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "De acuerdo con el artículo 803.1 de la LECrim, ¿cuál es el plazo para presentar el escrito de formalización del recurso de apelación frente a la sentencia dictada en un Juicio Rápido?", "options": ["10 días.", "5 días.", "3 días.", "15 días."], "correct": 1, "article": "Art. 803.1 LECrim", "explanation": "A diferencia del Procedimiento Abreviado (10 días), en los Juicios Rápidos el plazo para formalizar la apelación y para alegaciones de las demás partes es de 5 días."}, {"id": "t21-04", "topic": 21, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Según los artículos 973.1, 976.1 y 977 de la LECrim, en el juicio sobre delitos leves, ¿en qué plazo se dicta sentencia, en qué plazo es apelable y qué recurso cabe contra la sentencia de segunda instancia?", "options": ["Sentencia en 5 días, apelable en 10 días y cabe casación por infracción de ley.", "Sentencia en el acto o dentro de los 3 días siguientes, apelable en 5 días y contra la de segunda instancia no cabe recurso alguno.", "Sentencia en el acto o en 3 días, apelable en 10 días y no cabe recurso alguno en segunda instancia.", "Sentencia en 5 días, apelable en 5 días y cabe recurso de revisión."], "correct": 1, "article": "Arts. 973.1, 976.1 y 977 LECrim", "explanation": "En delitos leves la sentencia se dicta en el acto o en los 3 días siguientes, es apelable en 5 días y contra la sentencia de segunda instancia no habrá lugar a recurso alguno."}, {"id": "t22-01", "topic": 22, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Según el artículo 23 de la LJCA, ¿cuándo es preceptiva la representación mediante Procurador en el orden jurisdiccional contencioso-administrativo?", "options": ["En todas las actuaciones, tanto ante órganos unipersonales como colegiados.", "Únicamente ante órganos colegiados; ante órganos unipersonales las partes podrán conferir su representación a un Procurador y serán asistidas en todo caso por Abogado.", "Nunca es preceptiva la intervención de Procurador en el orden contencioso-administrativo.", "Solo en el recurso de casación ante el Tribunal Supremo."], "correct": 1, "article": "Art. 23.1 y 2 LJCA", "explanation": "Ante órganos unipersonales el Procurador es potestativo (siendo preceptivo el Abogado), mientras que ante órganos colegiados son preceptivos ambos (salvo funcionarios en cuestiones de personal sin separación)."}, {"id": "t22-02", "topic": 22, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Conforme al artículo 46.1 de la LJCA, ¿cuál es el plazo para interponer recurso contencioso-administrativo contra un acto expreso que ponga fin a la vía administrativa y contra un acto presunto?", "options": ["1 mes para acto expreso y 3 meses para acto presunto.", "2 meses para acto expreso y 6 meses para acto presunto.", "2 meses en ambos casos.", "30 días hábiles para acto expreso y 6 meses para acto presunto."], "correct": 1, "article": "Art. 46.1 LJCA", "explanation": "El plazo general es de 2 meses desde el día siguiente a la notificación/publicación si el acto es expreso, y de 6 meses desde el día siguiente a aquel en que se produzca el acto presunto."}, {"id": "oep24-71", "topic": 22, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "En el ámbito de la jurisdicción contencioso-administrativa (procedimiento ordinario), el emplazamiento de la Administración se entenderá efectuado:", "options": ["Por la reclamación del expediente.", "Por el envío del expediente.", "Con la contestación a la demanda.", "Con la personación de la Administración."], "correct": 0, "article": "Art. 50.1 LJCA (OEP 2024, Preg. 71)", "explanation": "El emplazamiento de la Administración se entiende efectuado por la reclamación del expediente, y se entiende personada por el envío del mismo (art. 50.1 y 2 LJCA)."}, {"id": "t22-03", "topic": 22, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "De acuerdo con el artículo 78.1 de la LJCA, ¿hasta qué cuantía conocen las Secciones de lo Contencioso-Administrativo por los trámites del procedimiento abreviado?", "options": ["Hasta 15.000 euros.", "Hasta 30.000 euros.", "Hasta 60.000 euros.", "Hasta 18.000 euros."], "correct": 1, "article": "Art. 78.1 LJCA", "explanation": "El procedimiento abreviado se aplica a cuestiones de personal, extranjería, inadmisión de asilo político, disciplina deportiva en materia de dopaje y asuntos cuya cuantía no supere los 30.000 euros."}, {"id": "t22-04", "topic": 22, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 85.1 de la LJCA, ¿en qué plazo debe interponerse el recurso ordinario de apelación contra las sentencias apelables de las Secciones de lo Contencioso-Administrativo?", "options": ["Dentro de los 10 días siguientes al de su notificación.", "Dentro de los 15 días siguientes al de su notificación.", "Dentro de los 20 días siguientes al de su notificación.", "Dentro de los 30 días siguientes al de su notificación."], "correct": 1, "article": "Art. 85.1 LJCA", "explanation": "En el orden contencioso-administrativo, el recurso de apelación se interpone ante el órgano que dictó la sentencia dentro de los 15 días siguientes a su notificación."}, {"id": "t22-05", "topic": 22, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Conforme al artículo 128.2 de la LJCA, ¿qué carácter tiene el mes de agosto en el orden jurisdiccional contencioso-administrativo?", "options": ["Es inhábil para todos los procedimientos sin excepción.", "Es inhábil, salvo para el procedimiento para la protección de los derechos fundamentales, en el que tendrá carácter de hábil.", "Es hábil para el procedimiento abreviado y para derechos fundamentales.", "Es hábil únicamente para interponer el recurso contencioso-administrativo."], "correct": 1, "article": "Art. 128.2 LJCA", "explanation": "Durante el mes de agosto no corre ningún plazo previsto en la LJCA, salvo en el procedimiento especial para la protección de los derechos fundamentales, en el que agosto es hábil."}, {"id": "t23-01", "topic": 23, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según el artículo 21.1 de la Ley 36/2011 reguladora de la Jurisdicción Social (LJS), ¿cómo se regula la intervención de abogado y graduado social colegiado en la instancia, en suplicación y en casación?", "options": ["Facultativa en instancia; en suplicación abogado o graduado social colegiado; en casación (ante el TS) es preceptiva la defensa de abogado.", "Preceptiva la defensa de abogado en todas las instancias.", "Facultativa en instancia y suplicación; preceptiva en casación.", "En suplicación y casación pueden actuar indistintamente abogado o graduado social colegiado."], "correct": 0, "article": "Art. 21.1 LJS", "explanation": "En instancia es facultativa; en suplicación es preceptiva defensa por abogado o representación técnica por graduado social colegiado; en casación y actuaciones ante el TS es preceptiva la defensa de abogado."}, {"id": "t23-02", "topic": 23, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "De acuerdo con el artículo 65.1 y 2 de la LJS (modificado por la LO 1/2025), la presentación de la solicitud de conciliación o mediación previa suspende la caducidad y se reanuda al día siguiente de intentada o transcurridos:", "options": ["15 días hábiles sin haberse celebrado, teniéndose por cumplido el trámite en todo caso a los 30 días hábiles.", "10 días hábiles sin haberse celebrado, teniéndose por cumplido el trámite a los 20 días hábiles.", "20 días hábiles sin haberse celebrado, teniéndose por cumplido a los 30 días naturales.", "15 días naturales, teniéndose por cumplido a los 30 días naturales."], "correct": 0, "article": "Art. 65.1 y 2 LJS", "explanation": "El cómputo se reanuda al día siguiente de intentada la conciliación/mediación o transcurridos 15 días hábiles sin celebrarse; en todo caso, a los 30 días hábiles sin celebrarse o sin acuerdo se tiene por cumplido el trámite."}, {"id": "t23-03", "topic": 23, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "Conforme al artículo 82.5 de la LJS (modificado por la LO 1/2025), ¿con qué antelación mínima al acto del juicio debe realizarse el previo traslado entre las partes o aportación anticipada de la prueba documental o pericial?", "options": ["Con 5 días de antelación.", "Con 10 días de antelación.", "Con 15 días de antelación.", "Se aporta directamente en el acto del juicio."], "correct": 1, "article": "Art. 82.5 LJS", "explanation": "La LO 1/2025 estableció en el art. 82.5 LJS la obligación de traslado o aportación anticipada de la prueba documental y pericial con 10 días de antelación al acto del juicio."}, {"id": "t23-04", "topic": 23, "examPart": 1, "isOfficial": false, "trapTag": "Reforma RDL 6/2023", "question": "Según el artículo 101 de la LJS (modificado por el RDL 6/2023), ¿cuál es la cuantía máxima de las reclamaciones laborales que pueden tramitarse por el proceso monitorio social?", "options": ["6.000 euros.", "15.000 euros.", "30.000 euros.", "Sin límite de cuantía."], "correct": 1, "article": "Art. 101 LJS", "explanation": "El RDL 6/2023 elevó el límite del proceso monitorio laboral de 6.000 euros a 15.000 euros."}, {"id": "t23-05", "topic": 23, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "De acuerdo con el artículo 191.2.g) de la LJS, con carácter general, ¿a partir de qué cuantía litigiosa procede el recurso de suplicación en las reclamaciones de cantidad?", "options": ["Cuando exceda de 1.800 euros.", "Cuando exceda de 3.000 euros.", "Cuando exceda de 6.000 euros.", "Cuando exceda de 18.000 euros."], "correct": 1, "article": "Art. 191.2.g) LJS", "explanation": "No procederá recurso de suplicación en reclamaciones cuya cuantía litigiosa no exceda de 3.000 euros (salvo supuestos especiales del art. 191.3)."}, {"id": "t24-01", "topic": 24, "examPart": 1, "isOfficial": false, "trapTag": "Reforma RDL 6/2023", "question": "Según el artículo 458.1 de la LEC (modificado por el RDL 6/2023), ¿ante qué órgano y en qué plazo debe interponerse el recurso de apelación civil?", "options": ["Ante el tribunal que dictó la resolución impugnada, en el plazo de 20 días.", "Ante el tribunal que sea competente para conocer del recurso, en el plazo de 20 días desde la notificación de la resolución impugnada.", "Ante el tribunal competente para conocer del recurso, en el plazo de 15 días.", "Ante el tribunal que dictó la resolución, en el plazo de 10 días."], "correct": 1, "article": "Art. 458.1 LEC", "explanation": "Tras la reforma del RDL 6/2023, el recurso de apelación civil se interpone directamente ante el tribunal competente para conocer del mismo (ad quem), en el plazo de 20 días."}, {"id": "oep24-79", "topic": 24, "examPart": 1, "isOfficial": true, "trapTag": "Reforma RDL 6/2023", "question": "Son resoluciones recurribles en queja según la Ley de Enjuiciamiento Civil (redacción RDL 6/2023):", "options": ["Los autos en que el tribunal que haya dictado la resolución denegare la tramitación de un recurso de casación.", "Los autos en que el tribunal que haya dictado la resolución denegare la tramitación de un recurso de apelación.", "Los autos en que el tribunal denegare la tramitación de un recurso en interés de ley.", "Los autos en que el tribunal denegare la tramitación de un recurso de revisión."], "correct": 0, "article": "Art. 494 LEC (OEP 2024, Preg. 79)", "explanation": "Tras el RDL 6/2023, la queja civil procede contra los autos que denieguen la tramitación del recurso de casación."}, {"id": "t24-02", "topic": 24, "examPart": 1, "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "Según la Disposición Adicional 15ª de la LOPJ (modificada por la LO 1/2025), ¿cuál es el importe del depósito necesario para interponer un recurso de apelación, un recurso de queja y un recurso de reposición contra resoluciones judiciales?", "options": ["Apelación: 50 €; Queja: 30 €; Reposición: 25 €.", "Apelación: 50 €; Queja: 50 €; Reposición: 25 €.", "Apelación: 30 €; Queja: 25 €; Reposición: 25 €.", "Apelación: 50 €; Queja: 30 €; Reposición: exento."], "correct": 0, "article": "D.A. 15ª.3 y 4 LOPJ", "explanation": "Los depósitos son: 50 € para apelación, casación, rescisión de sentencia firme y revisión; 30 € para queja; y 25 € para reposición o revisión contra resoluciones del LAJ (salvo revisión contra decreto resolutivo de reposición, exento tras LO 1/2025)."}, {"id": "t24-03", "topic": 24, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con los artículos 211 y 212 de la LECrim, ¿cuáles son los plazos generales para interponer los recursos penales de reforma/súplica y de apelación (o preparación de casación)?", "options": ["Reforma/súplica: 3 días; Apelación y preparación de casación: 5 días.", "Reforma/súplica: 5 días; Apelación y preparación de casación: 10 días.", "Reforma/súplica: 3 días; Apelación: 10 días; Preparación de casación: 5 días.", "Reforma/súplica: 5 días; Apelación: 5 días; Preparación de casación: 15 días."], "correct": 0, "article": "Arts. 211 y 212 LECrim", "explanation": "En el proceso penal general, reforma, súplica, reposición y revisión contra resoluciones del LAJ se interponen en 3 días; apelación y preparación de casación en 5 días."}, {"id": "t24-04", "topic": 24, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 859 de la LECrim, preparada la casación penal, ¿cuál es el plazo improrrogable de emplazamiento ante la Sala Segunda del Tribunal Supremo para resoluciones dictadas por Tribunales con sede en la Península, Illes Balears y Canarias/Ceuta/Melilla?", "options": ["10 días (Península), 15 días (Balears) y 20 días (Canarias, Ceuta y Melilla).", "15 días (Península), 20 días (Balears) y 30 días (Canarias, Ceuta y Melilla).", "20 días en todo el territorio nacional.", "15 días (Península y Balears) y 30 días (Canarias, Ceuta y Melilla)."], "correct": 1, "article": "Art. 859 LECrim", "explanation": "Los plazos de emplazamiento ante la Sala Segunda del TS son: 15 días (Península), 20 días (Illes Balears) y 30 días (Canarias, Ceuta y Melilla)."}, {"id": "t25-01", "topic": 25, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Conforme al artículo 130.2 y 3 de la LEC, ¿qué días navideños son inhábiles a efectos procesales y hasta qué hora se extienden las horas hábiles para actos de comunicación y ejecución?", "options": ["Del 24 de diciembre al 6 de enero, ambos inclusive; horas hábiles para comunicación y ejecución hasta las 22:00 (10 de la noche).", "Del 25 de diciembre al 6 de enero; horas hábiles hasta las 20:00.", "Del 24 de diciembre al 6 de enero; horas hábiles hasta las 21:00.", "Solo los festivos nacionales; horas hábiles hasta las 22:00."], "correct": 0, "article": "Art. 130.2 y 3 LEC", "explanation": "Son inhábiles los días entre el 24 de diciembre y el 6 de enero, ambos inclusive. Las horas hábiles generales son de 8 a 20 h, ampliándose hasta las 22 h para actos de comunicación y ejecución."}, {"id": "t25-02", "topic": 25, "examPart": 1, "isOfficial": false, "trapTag": "Reforma RDL 6/2023", "question": "Según el artículo 135.5 de la LEC (modificado por el RDL 6/2023), la presentación de escritos y documentos sujeta a plazo (procesal o sustantivo) podrá efectuarse hasta:", "options": ["Las 14:00 horas del día hábil siguiente al del vencimiento del plazo.", "Las 15:00 horas del día hábil siguiente al del vencimiento del plazo.", "Las 24:00 horas del día hábil siguiente al del vencimiento del plazo.", "Las 15:00 horas del día del vencimiento del plazo."], "correct": 1, "article": "Art. 135.5 LEC", "explanation": "El 'día de gracia' permite presentar escritos sujetos a plazo hasta las 15 horas del día hábil siguiente al del vencimiento del plazo."}, {"id": "t25-03", "topic": 25, "examPart": 1, "isOfficial": true, "trapTag": "Reforma RDL 6/2023", "question": "De acuerdo con el artículo 137 bis.4 de la LEC (introducido por el RDL 6/2023), ¿con qué antelación mínima debe solicitarse el uso de medios de videoconferencia para una actuación judicial?", "options": ["5 días antes del señalado para la actuación.", "10 días antes del señalado para la actuación correspondiente.", "3 días antes del señalado para la actuación.", "48 horas antes del señalado para la actuación."], "correct": 1, "article": "Art. 137 bis.4 LEC (OEP 2024, Preg. 83)", "explanation": "El uso de medios de videoconferencia deberá solicitarse con antelación suficiente y, en todo caso, 10 días antes del señalado para la actuación correspondiente."}, {"id": "t25-04", "topic": 25, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Conforme al artículo 228.1 de la LEC (y 241.1 LOPJ), ¿cuál es el plazo para promover el incidente excepcional de nulidad de actuaciones y cuál es el límite máximo absoluto desde la notificación de la resolución?", "options": ["10 días desde la notificación o conocimiento, con un máximo de 2 años.", "20 días desde la notificación o conocimiento del defecto, sin que pueda solicitarse pasados 5 años desde la notificación de la resolución.", "20 días desde la notificación, con un máximo de 4 años.", "30 días desde la firmeza, con un máximo de 5 años."], "correct": 1, "article": "Art. 228.1 LEC / Art. 241.1 LOPJ", "explanation": "El plazo es de 20 días desde la notificación de la resolución o desde que se tuvo conocimiento del defecto causante de indefensión, con el límite absoluto de 5 años desde la notificación."}, {"id": "t26-01", "topic": 26, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 179.2 de la LEC, si transcurrido el plazo por el que se acordó la suspensión del proceso a petición de las partes (máximo 60 días) nadie pidiere la reanudación en los 5 días siguientes:", "options": ["El LAJ dictará decreto declarando la caducidad de la instancia.", "El LAJ acordará archivar provisionalmente los autos, permaneciendo así mientras no se solicite la continuación o se produzca la caducidad.", "El Tribunal dictará auto de sobreseimiento definitivo.", "Se reanudará el proceso de oficio al día siguiente."], "correct": 1, "article": "Art. 179.2 LEC", "explanation": "Si nadie pide la reanudación en los 5 días siguientes al fin de la suspensión, el LAJ acuerda el archivo provisional de los autos hasta que se solicite su continuación o opere la caducidad."}, {"id": "t26-02", "topic": 26, "examPart": 1, "isOfficial": false, "trapTag": "Reforma RDL 5/2023", "question": "De acuerdo con el artículo 179.3 de la LEC (introducido por el RDL 5/2023), ¿por qué plazo máximo se suspenderá el curso del procedimiento por accidente o enfermedad del profesional de la abogacía interviniente?", "options": ["15 días naturales.", "Durante el período coincidente con la baja laboral y, en todo caso, por un plazo máximo de 30 días naturales.", "Durante 60 días naturales.", "Durante 3 días hábiles ampliables a 5."], "correct": 1, "article": "Art. 179.3 LEC", "explanation": "Por accidente o enfermedad del abogado la suspensión dura el tiempo de la baja laboral con un límite máximo de 30 días naturales, transcurridos los cuales se alzará la suspensión."}, {"id": "t26-03", "topic": 26, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Según el artículo 237.1 de la LEC, ¿en qué plazos sin actividad procesal se produce la caducidad de la instancia en primera instancia y en segunda instancia o casación?", "options": ["4 años en primera instancia y 2 años en segunda instancia o casación.", "2 años en primera instancia y 1 año en segunda instancia o pendiente de recurso de casación.", "1 año en primera instancia y 6 meses en segunda instancia.", "2 años en primera instancia y 2 años en segunda instancia."], "correct": 1, "article": "Art. 237.1 LEC (OEP 2024, Preg. 85)", "explanation": "Se tendrán por abandonadas las instancias y recursos si no hay actividad procesal en 2 años (primera instancia) o 1 año (segunda instancia o casación), contados desde la última notificación."}, {"id": "t26-04", "topic": 26, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "De acuerdo con el artículo 393.1 de la LEC, ¿cuál es el momento límite para plantear una cuestión incidental en el juicio ordinario y en el juicio verbal?", "options": ["En ambos juicios antes de la contestación a la demanda.", "En el juicio ordinario no se admitirá una vez iniciado el juicio, y en el verbal, una vez admitida la prueba propuesta.", "En el ordinario antes de la audiencia previa, y en el verbal antes de la vista.", "En cualquier momento antes de dictar sentencia."], "correct": 1, "article": "Art. 393.1 LEC", "explanation": "En el procedimiento ordinario no se admitirá ninguna cuestión incidental una vez iniciado el juicio, y en el verbal, una vez admitida la prueba propuesta."}, {"id": "t26-05", "topic": 26, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Según el artículo 121.2 de la LEC, ¿quién instruye y quién decide el incidente de recusación de los funcionarios de los Cuerpos de Gestión, Tramitación y Auxilio Judicial?", "options": ["Lo instruye y decide el Juez o Magistrado titular del órgano.", "Lo instruye el LAJ del que jerárquicamente dependan y lo decide quien sea competente para dictar la resolución que ponga término al pleito o causa en la respectiva instancia.", "Lo instruye el Secretario Coordinador Provincial y lo decide el Secretario de Gobierno.", "Lo instruye y decide el LAJ del que dependan."], "correct": 1, "article": "Art. 121.2 LEC", "explanation": "El incidente de recusación de funcionarios de Cuerpos Generales lo instruye el LAJ del que jerárquicamente dependan y lo resuelve quien sea competente para poner fin al pleito en esa instancia, sin que quepa recurso alguno."}, {"id": "t27-01", "topic": 27, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según el artículo 149 de la LEC, ¿qué clase de acto de comunicación se emplea para ordenar el libramiento de certificaciones o testimonios y la práctica de actuaciones cuya ejecución corresponda a Registradores de la Propiedad, Mercantiles o Notarios?", "options": ["Oficio.", "Mandamiento.", "Requerimiento.", "Exhorto."], "correct": 1, "article": "Art. 149.5º LEC (OEP 2023, Preg. 90)", "explanation": "Los mandamientos se usan para Registradores, Notarios y funcionarios al servicio de la Administración de Justicia; los oficios se usan para comunicaciones con autoridades no judiciales y funcionarios distintos."}, {"id": "t27-02", "topic": 27, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Conforme al artículo 165 de la LEC, ¿en qué plazo máximo deben cumplimentarse los actos de comunicación realizados mediante auxilio judicial?", "options": ["En un plazo no superior a 10 días desde su recepción.", "En un plazo no superior a 20 días contados a partir de su recepción.", "En un plazo no superior a 15 días hábiles.", "En un plazo no superior a 30 días."], "correct": 1, "article": "Art. 165 LEC (OEP 2023, Preg. 91)", "explanation": "Los actos de comunicación mediante auxilio judicial se cumplimentarán en un plazo no superior a 20 días contados a partir de su recepción."}, {"id": "t27-03", "topic": 27, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según el artículo 184 de la LECrim, en el proceso penal, ¿qué forma de auxilio judicial se empleará cuando un Juez o Tribunal se dirija a un órgano superior en grado, a uno de igual grado y a un subordinado suyo, respectivamente?", "options": ["Exhorto (superior), suplicatorio (igual) y oficio (subordinado).", "Suplicatorio (superior en grado), exhorto (igual grado) y mandamiento o carta-orden (subordinado).", "Exposición (superior), exhorto (igual) y mandamiento (subordinado).", "Suplicatorio en todos los casos."], "correct": 1, "article": "Art. 184 LECrim", "explanation": "En el proceso penal se usa suplicatorio (superior en grado), exhorto (igual grado) y mandamiento o carta-orden (subordinado)."}, {"id": "t27-04", "topic": 27, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Conforme al artículo 7 de la Ley 29/2015 de Cooperación Jurídica Internacional en materia civil, ¿cuál es la autoridad central española?", "options": ["El Ministerio de Asuntos Exteriores.", "El Ministerio de Justicia.", "El Consejo General del Poder Judicial.", "La Sala de lo Civil del Tribunal Supremo."], "correct": 1, "article": "Art. 7 Ley 29/2015 (OEP 2024, Preg. 91)", "explanation": "La autoridad central española en materia de cooperación jurídica internacional en materia civil es el Ministerio de Justicia."}, {"id": "t27-05", "topic": 27, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 54.5 de la Ley 29/2015, en el procedimiento judicial de exequátur, admitida la demanda por decreto del LAJ, ¿de qué plazo dispone la parte demandada para oponerse?", "options": ["10 días.", "20 días.", "30 días.", "15 días."], "correct": 2, "article": "Art. 54.5 Ley 29/2015", "explanation": "En el proceso de exequátur, el LAJ da traslado de la demanda a la parte demandada para que se oponga en el plazo de 30 días, resolviendo el tribunal por auto en 10 días."}, {"id": "t28-01", "topic": 28, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Según el artículo 151.1 y 2 de la LEC, ¿en qué plazo máximo se notificarán las resoluciones dictadas por Tribunales o LAJ, y cuándo se tienen por recibidos los actos de comunicación remitidos electrónicamente a Procuradores con posterioridad a las 15:00 horas?", "options": ["En el plazo máximo de 5 días; los remitidos tras las 15:00 h se tienen por recibidos el mismo día.", "En el plazo máximo de 3 días; los remitidos con posterioridad a las 15:00 h se tendrán por recibidos al día siguiente hábil.", "En el plazo máximo de 3 días; los remitidos tras las 14:00 h se tienen por recibidos al día siguiente hábil.", "En el plazo máximo de 2 días; los remitidos tras las 15:00 h se tienen por recibidos a los 3 días."], "correct": 1, "article": "Art. 151.1 y 2 LEC", "explanation": "Todas las resoluciones se notifican en el plazo máximo de 3 días desde su fecha o publicación. Si el acto electrónico se remite después de las 15:00 h, se tiene por recibido al día siguiente hábil."}, {"id": "t28-02", "topic": 28, "examPart": 1, "isOfficial": false, "trapTag": "Reforma LO 1/2025", "question": "Conforme al artículo 155.1 de la LEC (modificado por la LO 1/2025), cuando una parte obligada a relacionarse electrónicamente (no representada por procurador) recibe el primer emplazamiento o citación y transcurren 3 días sin acceder a su contenido:", "options": ["Se le tiene por notificada a todos los efectos legales.", "Se procederá a la comunicación domiciliaria mediante entrega al destinatario (art. 161), y si resulta infructuosa, se publicará en el Tablón Edictal Judicial Único.", "Se publicará directamente en el Tablón Edictal Judicial Único.", "Se le declara inmediatamente en rebeldía."], "correct": 1, "article": "Art. 155.1 LEC", "explanation": "La LO 1/2025 reforzó la garantía en el primer emplazamiento/citación o intervención personal de obligados electrónicos: si no acceden en 3 días, se practica entrega domiciliaria del art. 161 y, solo si falla, se acude al TEJU."}, {"id": "t28-03", "topic": 28, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "De acuerdo con el artículo 161.3 de la LEC, si no se encontrare al destinatario en su domicilio, podrá efectuarse la entrega en sobre cerrado a cualquier empleado, familiar o persona con la que conviva que se encuentre en ese lugar, siempre que sea mayor de:", "options": ["18 años.", "16 años.", "14 años.", "12 años."], "correct": 2, "article": "Art. 161.3 LEC (OEP 2023/2024)", "explanation": "Tanto en la LEC (art. 161.3), como en la LECrim (art. 172) y la LJS (art. 57.1), la edad mínima para recibir la cédula o copia en ausencia del destinatario es ser mayor de 14 años."}, {"id": "t28-04", "topic": 28, "examPart": 1, "isOfficial": false, "trapTag": "Reforma RDL 6/2023", "question": "Según el artículo 162.2 de la LEC (modificado por el RDL 6/2023), ¿en qué períodos no se practicarán actos de comunicación a los profesionales por vía electrónica (salvo que sean hábiles para las actuaciones correspondientes)?", "options": ["Únicamente durante el mes de agosto.", "Durante los días del mes de agosto y los días que median entre el 24 de diciembre y el 6 de enero del año siguiente, ambos inclusive.", "Durante el mes de agosto y la Semana Santa.", "Solo los sábados, domingos y festivos nacionales."], "correct": 1, "article": "Art. 162.2 LEC", "explanation": "No se practicarán actos de comunicación electrónica a profesionales durante el mes de agosto ni entre el 24 de diciembre y el 6 de enero (ambos inclusive), salvo actuaciones hábiles."}, {"id": "t28-05", "topic": 28, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 54.1 de la Ley 36/2011 reguladora de la Jurisdicción Social (LJS), ¿en qué plazo deben notificarse las resoluciones procesales en el orden social?", "options": ["En el plazo máximo de 3 días desde su fecha.", "En el mismo día de su fecha o publicación, y no siendo posible, en el día hábil siguiente.", "Dentro de los 2 días hábiles siguientes a su fecha.", "En el plazo máximo de 5 días."], "correct": 1, "article": "Art. 54.1 LJS", "explanation": "Frente a los 3 días de la LEC, el art. 54.1 LJS exige notificar las resoluciones en el mismo día de su fecha o publicación y, de no ser posible, en el día hábil siguiente."}, {"id": "t29-01", "topic": 29, "examPart": 1, "isOfficial": false, "trapTag": null, "question": "Según los artículos 20 y 38 de la Ley 20/2011 del Registro Civil, ¿en qué Oficinas se organiza el Registro Civil y cuáles son las clases de asientos registrales?", "options": ["Oficina Central, Oficinas Generales y Oficinas Consulares; los asientos son inscripciones, anotaciones y cancelaciones.", "Registro Central, Registros Municipales y Registros Consulares; los asientos son inscripciones, notas marginales y cancelaciones.", "Oficina Central y Oficinas Generales; los asientos son inscripciones y anotaciones.", "Oficina Central, Oficinas Autonómicas y Oficinas Consulares; los asientos son inscripciones, anotaciones y diligencias."], "correct": 0, "article": "Arts. 20.1 y 38 LRC 20/2011", "explanation": "El Registro Civil se organiza en Oficina Central, Oficinas Generales y Oficinas Consulares (art. 20.1), y las clases de asientos son inscripciones, anotaciones y cancelaciones (art. 38)."}, {"id": "t29-02", "topic": 29, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con el artículo 33.1 de la Ley 20/2011 del Registro Civil, ¿en qué plazo general practicará los asientos el Encargado de la Oficina del Registro Civil (o dictará resolución denegándolos) y en qué plazo se practica la inscripción de defunción?", "options": ["Plazo general de 10 días; defunción en 24 horas.", "Plazo general de 5 días; defunción en el mismo día de la presentación de la documentación.", "Plazo general de 3 días; defunción en el mismo día.", "Plazo general de 5 días; defunción en 48 horas."], "correct": 1, "article": "Art. 33.1 LRC 20/2011", "explanation": "La regla general es de 5 días; la inscripción de la defunción, no existiendo obstáculo legal, se practicará en el mismo día de la presentación de la documentación."}, {"id": "t30-01", "topic": 30, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según los artículos 46 y 47 de la Ley 20/2011 del Registro Civil, ¿de qué plazo disponen los centros sanitarios para comunicar el nacimiento y de qué plazo disponen las demás personas obligadas cuando el nacimiento ocurre fuera de centro sanitario?", "options": ["Centros sanitarios: 24 horas; demás obligados: 8 días.", "Centros sanitarios: 72 horas; demás obligados: 10 días.", "Centros sanitarios: 72 horas; demás obligados: 15 días.", "Centros sanitarios: 5 días; demás obligados: 10 días."], "correct": 1, "article": "Arts. 46 y 47.1 LRC 20/2011", "explanation": "La dirección de hospitales/centros sanitarios comunica el nacimiento en 72 horas; fuera de centro sanitario (o si no se remitió), los obligados disponen de 10 días para declararlo."}, {"id": "oep24-98", "topic": 30, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Cuando el notario remita copia autorizada electrónica de la escritura de capitulaciones matrimoniales al Registro Civil, y el matrimonio no se hubiera celebrado a fecha de recepción de dicha escritura:", "options": ["El Encargado podrá acordar la suspensión de la inscripción por un plazo máximo de tres meses.", "El Encargado podrá acordar la suspensión de la inscripción por un plazo máximo de seis meses.", "El Encargado podrá acordar la suspensión de la inscripción por un plazo máximo de un mes.", "El Encargado del Registro procederá a su anotación en el registro individual de cada contrayente."], "correct": 3, "article": "Art. 60.2 LRC 20/2011 (OEP 2024, Preg. 98)", "explanation": "Si el matrimonio aún no se ha celebrado al recibirse la escritura de capitulaciones, el Encargado procede a su anotación en el registro individual de cada contrayente."}, {"id": "t30-02", "topic": 30, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "De acuerdo con los artículos 85 y 86 de la Ley 20/2011 del Registro Civil, ¿en qué plazo puede recurrirse ante la Dirección General de Seguridad Jurídica y Fe Pública una decisión del Encargado del Registro Civil y en qué plazo debe resolver esta?", "options": ["Recurso en el plazo de 1 mes; la Dirección General resolverá en el plazo de 6 meses (silencio negativo).", "Recurso en el plazo de 15 días; resolución en 3 meses.", "Recurso en el plazo de 1 mes; resolución en 3 meses (silencio positivo).", "Recurso en el plazo de 2 meses; resolución en 6 meses."], "correct": 0, "article": "Arts. 85.1 y 86.2 LRC 20/2011", "explanation": "El recurso ante la DGSJFP se interpone en 1 mes y debe resolverse en 6 meses desde su recepción; transcurrido dicho plazo sin resolución expresa, se entenderá desestimado."}, {"id": "t31-01", "topic": 31, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Según el artículo 5.2 del Real Decreto 937/2003 de modernización de los archivos judiciales, ¿cuándo podrán remitirse al Archivo Judicial Territorial los procedimientos con sentencia firme o resolución que ponga fin a los mismos, y cuándo los asuntos sin actuación pendiente?", "options": ["Con sentencia firme: transcurrido 1 año desde la firmeza; sin actuación pendiente: transcurridos 5 años desde la incoación.", "Con sentencia firme: transcurridos 2 años desde la firmeza; sin actuación pendiente: transcurridos 3 años desde la incoación.", "En ambos casos, transcurridos 5 años desde la incoación.", "Con sentencia firme: transcurridos 6 meses; sin actuación pendiente: transcurridos 6 años."], "correct": 0, "article": "Art. 5.2 RD 937/2003", "explanation": "Los asuntos sin actuación procesal pendiente pueden remitirse a los 5 años desde su incoación; los procedimientos con sentencia firme o resolución definitiva, transcurrido 1 año desde la firmeza."}, {"id": "t31-02", "topic": 31, "examPart": 1, "isOfficial": false, "trapTag": "Plazo crítico", "question": "Conforme a los artículos 16.1 y 17.1 del RD 937/2003, ¿de qué plazo disponen los interesados para recuperar los documentos aportados al proceso tras la publicación de las relaciones de expedientes por la Junta de Expurgo, y con qué periodicidad ordinaria se convoca dicha Junta?", "options": ["Plazo de 1 mes para recuperar documentos; convocatoria ordinaria cada 6 meses.", "Plazo de 2 meses para recuperar documentos; convocatoria ordinaria una vez al año.", "Plazo de 15 días para recuperar documentos; convocatoria ordinaria una vez al año.", "Plazo de 3 meses para recuperar documentos; convocatoria ordinaria cada 2 años."], "correct": 1, "article": "Arts. 16.1 y 17.1 RD 937/2003", "explanation": "Los interesados disponen de 2 meses desde la publicación para solicitar la devolución de documentos aportados, y la Junta de Expurgo se convoca en sesión ordinaria una vez al año."}, {"id": "cp25-01", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "En el proceso de divorcio contencioso promovido por Dª Lucía Álvarez Sotero, ¿será parte el Ministerio Fiscal?", "options": ["No, al tratarse de divorcio contencioso.", "Sí, puesto que existen hijos menores del matrimonio.", "Sólo será parte cuando las partes decidan convertir el procedimiento en mutuo acuerdo.", "El Ministerio Fiscal es parte en todos los procesos de divorcio contencioso."], "correct": 1, "article": "Art. 749.2 LEC (Caso Práctico 2025, Preg. 105)", "explanation": "En los procesos matrimoniales (salvo nulidad), el Ministerio Fiscal interviene siempre que alguno de los interesados sea menor, persona con discapacidad o esté en situación de ausencia legal."}, {"id": "cp25-02", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "Si Dª Lucía Álvarez Sotero, por razón de urgencia, pretendiese solicitar medidas provisionales previas a la demanda de divorcio, puede formular su solicitud ante:", "options": ["La Sección Civil del TI de Madrid, al ser el lugar de inscripción del matrimonio.", "La Sección Civil del TI de Barcelona, por ser el domicilio del demandado.", "La Sección Civil del TI de Navalcarnero, por ser el domicilio conyugal.", "La Sección Civil del TI de Móstoles, al tener en dicha localidad su domicilio la demandante."], "correct": 3, "article": "Art. 771.1 LEC (Caso Práctico 2025, Preg. 106)", "explanation": "Para solicitar medidas provisionales previas a la demanda es competente el tribunal del domicilio del cónyuge solicitante (Móstoles)."}, {"id": "cp25-03", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": "Plazo crítico", "question": "Una vez acordadas por el órgano judicial las medidas provisionales previas a la demanda, los efectos y medidas acordadas subsistirán:", "options": ["Si dentro de los 60 días siguientes a su adopción Dª Lucía presenta la demanda de divorcio.", "Hasta la adopción de las medidas definitivas independientemente de cuándo se presente la demanda.", "Si dentro de los 30 días siguientes a su adopción Dª Lucía presenta la demanda de divorcio.", "Si dentro de los 40 días siguientes a su adopción Dª Lucía presenta la demanda de divorcio."], "correct": 2, "article": "Art. 771.5 LEC (Caso Práctico 2025, Preg. 107)", "explanation": "Las medidas provisionales previas solo subsisten si dentro de los 30 días siguientes a su adopción se presenta la demanda."}, {"id": "cp25-04", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "Presentada la demanda de divorcio contencioso, ¿podría Dª Lucía Álvarez Sotero desistir del procedimiento?", "options": ["No, por indisponibilidad del objeto del proceso.", "Sí, en cualquier momento.", "Siempre con la conformidad del Ministerio Fiscal.", "Siempre con la conformidad del demandado."], "correct": 1, "article": "Art. 751.2.4º LEC (Caso Práctico 2025, Preg. 108)", "explanation": "En los procesos de separación o divorcio no se requiere la conformidad del Ministerio Fiscal para el desistimiento (art. 751.2.4º LEC)."}, {"id": "cp25-05", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "Solicitadas las medidas provisionales en la demanda, se resolverán:", "options": ["Admitida la demanda, el LAJ convocará a los cónyuges y al Ministerio Fiscal a una comparecencia, y se resolverá por auto.", "Una vez celebrado el juicio por auto.", "Por decreto, tras la celebración de la comparecencia previa al juicio.", "Previamente a la admisión de la demanda el Juez convocará a los cónyuges y al Fiscal, resolviendo por providencia."], "correct": 0, "article": "Art. 773.3 LEC (Caso Práctico 2025, Preg. 109)", "explanation": "Admitida la demanda, el LAJ convoca a los cónyuges y al Ministerio Fiscal a una comparecencia y el tribunal resuelve por auto."}, {"id": "cp25-06", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "¿Podrá D. Eduardo García Pelayo allanarse totalmente a las pretensiones de la demanda formulada por Dª Lucía Álvarez Sotero?", "options": ["Sí, si existe conformidad del Ministerio Fiscal.", "Sí, puesto que las pretensiones tienen por objeto materias sobre las que las partes pueden disponer libremente.", "No, sin perjuicio de que, concurriendo los requisitos legales, las partes puedan solicitar que continúe el procedimiento por los trámites del mutuo acuerdo.", "Sí, y el Tribunal dictará sentencia condenatoria de acuerdo con lo solicitado por la actora."], "correct": 2, "article": "Arts. 751.1 y 770.5ª LEC (Caso Práctico 2025, Preg. 110)", "explanation": "En los procesos del Título I del Libro IV no surte efecto la renuncia, el allanamiento ni la transacción (art. 751.1), sin perjuicio de poder solicitar la conversión a mutuo acuerdo."}, {"id": "cp25-07", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "De conformidad con lo dispuesto en el artículo 770 de la LEC, si el demandado D. Eduardo no concurriera por sí mismo al acto de la vista sin causa justificada:", "options": ["Será declarado en rebeldía, continuando la vista con las demás partes personadas.", "Se le tendrá por desistido en su escrito de contestación a la demanda.", "Se dictará sentencia sin más trámites acogiendo las pretensiones íntegras de la demandante.", "Se podrán considerar admitidos los hechos alegados por la parte que comparezca para fundamentar sus peticiones sobre medidas definitivas de carácter patrimonial."], "correct": 3, "article": "Art. 770.3ª LEC (Caso Práctico 2025, Preg. 111)", "explanation": "La incomparecencia injustificada de cualquiera de los cónyuges a la vista puede determinar que se consideren admitidos los hechos alegados por la parte compareciente sobre medidas definitivas de carácter patrimonial."}, {"id": "cp25-08", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "Habiéndose interpuesto recurso contra la sentencia dictada en primera instancia, respecto de la eficacia de las medidas acordadas en ella (Señale la respuesta correcta):", "options": ["Se aplicarán las medidas provisionales hasta la firmeza de la sentencia.", "Para su eficacia será necesario siempre solicitar la ejecución provisional de la sentencia.", "El recurso interpuesto no suspenderá la eficacia de las medidas definitivas que se hayan acordado en la sentencia.", "Interpuesto el recurso se instará el procedimiento de modificación de medidas para su eficacia."], "correct": 2, "article": "Art. 774.5 LEC (Caso Práctico 2025, Preg. 112)", "explanation": "Los recursos que se interpongan contra la sentencia no suspenderán la eficacia de las medidas que se hubieren acordado en esta."}, {"id": "cp25-09", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "Para el conocimiento de la demanda de divorcio contencioso que pretende presentar Dª Lucía Álvarez Sotero, es competente la Sección Civil del TI:", "options": ["De Madrid.", "De Navalcarnero en todo caso.", "A elección de la demandante, la de Navalcarnero o la de Barcelona.", "A elección de la demandante, la de Móstoles o la de Madrid."], "correct": 2, "article": "Art. 769.1 LEC (Caso Práctico 2025, Preg. 113)", "explanation": "Residiendo los cónyuges en distintos partidos judiciales, es competente a elección del demandante el del último domicilio del matrimonio (Navalcarnero) o el de residencia del demandado (Barcelona)."}, {"id": "cp25-10", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "D. Eduardo García Pelayo podrá proponer reconvención fundada en alguna de las causas que puedan dar lugar a la nulidad matrimonial:", "options": ["Sí, en los cinco primeros días dentro de los que deba contestar a la demanda.", "Sí, en la contestación a la demanda.", "No, salvo que pretenda la separación.", "No puede presentar reconvención en ningún caso."], "correct": 1, "article": "Art. 770.2ª LEC (Caso Práctico 2025, Preg. 114)", "explanation": "La reconvención se propone con la contestación a la demanda y se admite, entre otros casos, cuando se funde en causas de nulidad matrimonial."}, {"id": "cp25-11", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "[Reserva] El Juez, valorando las circunstancias que concurren, ¿podrá acordar que la vista se celebre a puerta cerrada?", "options": ["Sí, sólo a instancia de parte, mediante auto.", "Sólo de oficio, mediante auto.", "De oficio o a instancia de parte, mediante providencia.", "Sólo a instancia de parte, mediante providencia."], "correct": 2, "article": "Art. 754 LEC (Caso Práctico 2025, Preg. 115)", "explanation": "En los procesos especiales del Título I del Libro IV, el tribunal puede decidir mediante providencia, de oficio o a instancia de parte, que los actos y vistas se celebren a puerta cerrada."}, {"id": "cp25-12", "topic": 18, "examPart": 2, "caseId": "caso-2025-divorcio", "isOfficial": true, "trapTag": null, "question": "[Reserva] Si alguno de los cónyuges pretendiese la formación de inventario de los bienes gananciales, ¿en qué momento podrán solicitarlo?", "options": ["Desde que se solicitaron medidas provisionales previas a la demanda de divorcio.", "Una vez firme la sentencia que declara disuelto el régimen económico matrimonial.", "Desde que sea admitida la demanda de divorcio.", "En ningún momento, pues no contrajeron matrimonio bajo el régimen de gananciales."], "correct": 2, "article": "Art. 808.1 LEC (Caso Práctico 2025, Preg. 116)", "explanation": "Admitida la demanda de nulidad, separación o divorcio, cualquiera de los cónyuges puede solicitar la formación de inventario."}, {"id": "cp24-01", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "¿Qué órgano es competente territorialmente para conocer el asunto?", "options": ["La Sección de VSM del TI de Navalcarnero con carácter exclusivo y excluyente para todo.", "La Sección de VSM del TI de Navalcarnero, sin perjuicio de la orden de protección o medidas urgentes que pudiera adoptar la de Madrid.", "La Sección de VSM del TI de Madrid con carácter exclusivo y excluyente.", "Cualquier Sección de VSM de la provincia de Madrid, a elección de la víctima."], "correct": 1, "article": "Art. 15 bis LECrim (Caso Práctico 2024, Preg. 105)", "explanation": "La competencia territorial en VSM viene determinada por el domicilio de la víctima (Navalcarnero), sin perjuicio de la competencia del juez del lugar de comisión (Madrid) para adoptar la orden de protección o medidas urgentes."}, {"id": "cp24-02", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": null, "question": "¿Qué recurso puede interponer D. Miguel contra el auto de incoación de estas diligencias urgentes?", "options": ["Recurso de reforma.", "Recurso de apelación.", "Recurso de revisión.", "No cabe recurso alguno."], "correct": 3, "article": "Art. 797.1 LECrim (Caso Práctico 2024, Preg. 106)", "explanation": "Contra el auto de incoación de diligencias urgentes no cabe recurso alguno."}, {"id": "cp24-03", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": null, "question": "Si además del Ministerio Fiscal, se hubiese constituido acusación particular en esta causa, ¿podría D. Miguel prestar conformidad en los términos que prevé el artículo 801 de la LECrim?", "options": ["Sí, siempre que los hechos hayan sido calificados como delito castigado con pena de hasta 5 años de prisión.", "Sí, siempre que la pena solicitada reducida en un tercio no supere los 3 años de prisión.", "Sí, siempre que la pena solicitada reducida en un tercio no supere los 5 años de prisión.", "D. Miguel no podrá prestar su conformidad ante la Sección de Violencia sobre la Mujer."], "correct": 3, "article": "Art. 801.1.1ª LECrim (Caso Práctico 2024, Preg. 107)", "explanation": "Para dictar sentencia de conformidad en guardia (art. 801.1.1ª) es requisito indispensable que no se haya constituido acusación particular."}, {"id": "cp24-04", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": "Plazo crítico", "question": "¿Qué vigencia tendrán las medidas de carácter civil contenidas en la orden de protección?", "options": ["20 días.", "25 días.", "30 días.", "15 días."], "correct": 2, "article": "Art. 544 ter.7 LECrim (Caso Práctico 2024, Preg. 108)", "explanation": "Las medidas de carácter civil contenidas en la orden de protección tienen una vigencia temporal de 30 días."}, {"id": "cp24-05", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": "Plazo crítico", "question": "Si dentro del plazo de vigencia de las medidas de carácter civil contenidas en la orden de protección fuese incoado un proceso de familia ante la jurisdicción civil, ¿cuánto tiempo permanecerán en vigor las medidas adoptadas?", "options": ["Durante los 20 días siguientes a la presentación de la demanda.", "Durante los 25 días siguientes a la presentación de la demanda.", "Durante los 30 días siguientes a la presentación de la demanda.", "Durante los 15 días siguientes a la presentación de la demanda."], "correct": 2, "article": "Art. 544 ter.7 LECrim (Caso Práctico 2024, Preg. 109)", "explanation": "Permanecen en vigor durante los 30 días siguientes a la presentación de la demanda para que puedan ser ratificadas, modificadas o dejadas sin efecto."}, {"id": "cp24-06", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": null, "question": "Según el artículo 796.1.2ª de la LECrim, si D. Miguel no manifiesta expresamente en dependencias policiales su voluntad de comparecer ante el juzgado asistido de abogado:", "options": ["La Policía Judicial recabará del Colegio de Abogados la designación de un letrado de oficio.", "La Policía Judicial informará a D. Miguel de las consecuencias negativas de no comparecer asistido de letrado.", "La Policía Judicial informará de esta circunstancia a la Sección de VSM.", "La Policía Judicial le concederá un plazo improrrogable de 24 horas para designar abogado."], "correct": 0, "article": "Art. 796.1.2ª LECrim (Caso Práctico 2024, Preg. 110)", "explanation": "Si el interesado no manifiesta expresamente su voluntad de comparecer asistido de abogado, la Policía Judicial recabará del Colegio de Abogados la designación de un letrado de oficio."}, {"id": "cp24-07", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": null, "question": "En el caso de que el Juez de Violencia sobre la Mujer hubiera considerado insuficientes las diligencias practicadas (Señale la respuesta correcta):", "options": ["Acordará el sobreseimiento provisional.", "Ordenará que el procedimiento continúe como diligencias previas del procedimiento abreviado.", "Ordenará que el procedimiento continúe como delito leve inmediato.", "Elevará los autos inmediatamente a la Sección de lo Penal."], "correct": 1, "article": "Art. 798.2.2ª LECrim (Caso Práctico 2024, Preg. 111)", "explanation": "Si considera insuficientes las diligencias practicadas en guardia, ordenará motivadamente que el procedimiento continúe como diligencias previas del procedimiento abreviado."}, {"id": "cp24-08", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": "Plazo crítico", "question": "De conformidad con el artículo 803 de la LECrim, ¿de qué plazo disponen las partes para presentar el escrito de formalización de recurso de apelación?", "options": ["10 días.", "3 días.", "5 días.", "No cabe recurso alguno."], "correct": 2, "article": "Art. 803.1.1ª LECrim (Caso Práctico 2024, Preg. 112)", "explanation": "En los juicios rápidos el plazo para formalizar la apelación es de 5 días."}, {"id": "cp24-09", "topic": 21, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": "Reforma LO 1/2025", "question": "¿Qué órgano es competente para conocer de la demanda de divorcio presentada por Dª Eva?", "options": ["La Sección Civil del TI del lugar donde acaecieron los hechos.", "La Sección de Violencia sobre la Mujer del TI de Navalcarnero.", "La Sección Civil del TI del domicilio de D. Miguel.", "La Sección de Familia del TI de Madrid."], "correct": 1, "article": "Art. 89.4 LOPJ / Art. 49 bis LEC (Caso Práctico 2024, Preg. 113)", "explanation": "Existiendo un proceso penal o pena vigente por violencia sobre la mujer, la Sección de VSM del TI tiene competencia civil exclusiva para conocer del divorcio."}, {"id": "cp24-10", "topic": 18, "examPart": 2, "caseId": "caso-2024-vsm", "isOfficial": true, "trapTag": null, "question": "En el procedimiento de divorcio, respecto a las dos hijas comunes (nacidas en 2008 y 2009):", "options": ["Las hijas de Dª Eva y D. Miguel podrán ser oídas.", "Las hijas de Dª Eva y D. Miguel deberán ser oídas en todo caso.", "Las hijas podrán ser oídas si dan su consentimiento expresamente.", "Las hijas deberán ser oídas exclusivamente si lo pide el Ministerio Fiscal."], "correct": 1, "article": "Art. 770.4ª LEC (Caso Práctico 2024, Preg. 114)", "explanation": "En los procesos matrimoniales, los hijos menores serán oídos si tuvieran suficiente juicio y, en todo caso, si fueran mayores de 12 años."}, {"id": "ej3-117", "topic": 32, "examPart": 3, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "Señale la afirmación incorrecta respecto al hardware y el software en un sistema informático:", "options": ["Software y Hardware guardan relación de dependencia, sin el primero el hardware no tiene utilidad, y sin éste, el software no tiene donde ejecutarse.", "El software le indica al Hardware qué hacer y cómo hacerlo, dirigiendo las tareas.", "El Hardware le indica al Software qué hacer y cómo hacerlo, dirigiendo las tareas.", "Tanto el Software como el Hardware se dividen en diferentes tipos o categorías."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 117)", "explanation": "Es el software (instrucciones y programas) el que indica al hardware qué hacer y cómo hacerlo, y no al revés."}, {"id": "ej3-118", "topic": 32, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En el ámbito de la seguridad informática, el phishing es:", "options": ["Sobrecargar un sistema con tráfico para hacerlo inaccesible.", "Un software malicioso como virus o troyanos.", "Intentos de obtener información confidencial haciéndose pasar por una entidad legítima.", "Fallos en el software."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 118)", "explanation": "El phishing es una técnica de ingeniería social que suplanta la identidad de una entidad legítima para robar credenciales o datos confidenciales."}, {"id": "ej3-119", "topic": 32, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué son los firewalls dentro de la seguridad informática?", "options": ["Una amenaza a la seguridad informática.", "Un software de seguridad.", "Un sistema de almacenamiento.", "Un sistema operativo."], "correct": 1, "article": "OEP 2024 (Ej. 3, Preg. 119)", "explanation": "Un firewall (cortafuegos) es un sistema o software de seguridad que supervisa y controla el tráfico de red entrante y saliente."}, {"id": "ej3-121", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué nombre recibe la primera pantalla que se muestra al arrancar el sistema operativo Windows 10, que debemos desplazar como paso previo a acceder a la siguiente, donde introduciremos la contraseña que nos lleva al escritorio?", "options": ["Pantalla preliminar.", "Pantalla de fecha y hora.", "Pantalla de bloqueo.", "Pantalla de escritorio."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 121)", "explanation": "La primera pantalla previa al inicio de sesión en Windows 10 se denomina Pantalla de bloqueo."}, {"id": "ej3-122", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué tipo de ventana desplegará Windows 10 si tratamos de copiar una carpeta o archivo en un lugar donde ya existe otro con el mismo nombre?", "options": ["Un menú contextual en el que se nos preguntará si queremos reemplazar el archivo en el destino, omitirlo o comparar la información de ambos archivos.", "Un cuadro de diálogo en el que se nos preguntará si queremos reemplazar el archivo en el destino, omitirlo o comparar la información de ambos archivos.", "Un menú de tareas en el que se nos preguntará si queremos reemplazar el archivo en el destino, omitirlo o comparar la información de ambos archivos.", "Un cuadro de archivo en el que se nos preguntará si queremos reemplazar el archivo en el destino, omitirlo o comparar la información de ambos archivos."], "correct": 1, "article": "OEP 2024 (Ej. 3, Preg. 122)", "explanation": "Windows 10 muestra un cuadro de diálogo de conflicto de archivos para elegir entre reemplazar, omitir o comparar."}, {"id": "ej3-123", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En el explorador de archivos de Windows 10, ¿dónde se encuentran los botones que conforman la llamada 'Barra de herramientas de acceso rápido'?", "options": ["En la esquina superior derecha de las ventanas del explorador.", "En la esquina superior izquierda de las ventanas del explorador.", "En la parte central de las ventanas del explorador.", "No existen dichos botones."], "correct": 1, "article": "OEP 2024 (Ej. 3, Preg. 123)", "explanation": "La Barra de herramientas de acceso rápido se ubica por defecto en la esquina superior izquierda de la barra de título."}, {"id": "ej3-124", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En el explorador de archivos de Windows 10, la ficha 'Vista' de la cinta de opciones está compuesta por las siguientes secciones:", "options": ["Paneles, Organizar, Vista actual y Mostrar u ocultar.", "Paneles, Diseño, Organizar y Mostrar u ocultar.", "Paneles, Diseño, Vista actual y Mostrar u ocultar.", "Organizar, Diseño, Vista actual y Mostrar u ocultar."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 124)", "explanation": "La ficha Vista del Explorador de Windows 10 se divide en los grupos: Paneles, Diseño, Vista actual y Mostrar u ocultar."}, {"id": "ej3-125", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "¿Cómo podemos abrir el explorador de archivos de Windows? (Señale la respuesta incorrecta):", "options": ["Desde el botón Iniciar, en la sección de elementos fijos del menú.", "Desde la barra de tareas, donde se encuentra anclado.", "Pulsando las teclas rápidas Windows + E.", "Pulsando las teclas rápidas F4 + E."], "correct": 3, "article": "OEP 2024 (Ej. 3, Preg. 125)", "explanation": "El atajo de teclado para abrir el Explorador de archivos es Windows + E; la combinación F4 + E no existe."}, {"id": "ej3-126", "topic": 34, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "Para crear un documento en blanco de Word 365, hacer clic en el menú:", "options": ["'Inicio' y después 'Documento en blanco'.", "'Inicio' y después 'Documento nuevo'.", "'Inicio' y después 'Más documentos'.", "'Inicio' y después 'Documentos recientes'."], "correct": 0, "article": "OEP 2024 (Ej. 3, Preg. 126)", "explanation": "Al abrir Word 365 o entrar en Archivo > Inicio, la primera plantilla disponible es 'Documento en blanco'."}, {"id": "ej3-127", "topic": 34, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Con qué atajo de teclado se puede subrayar un texto en Word 365 (en español)?", "options": ["Control + S", "Control + N", "Alt Gr + S", "Alt Gr + N"], "correct": 0, "article": "OEP 2024 (Ej. 3, Preg. 127)", "explanation": "En Word en español: Ctrl+N (Negrita), Ctrl+K (Cursiva) y Ctrl+S (Subrayado)."}, {"id": "ej3-128", "topic": 34, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En Word 365, para recuperar un documento hay que seguir los siguientes pasos:", "options": ["En el menú 'Archivo', en la sección 'Información', pulsar después 'Inspeccionar documento'.", "En el menú 'Archivo', en la sección 'Información', pulsar después 'Proteger documento'.", "En el menú 'Archivo', en la sección 'Información', pulsar después 'Administrar documento'.", "En el menú 'Revisar', en la sección 'Seguimiento', pulsar después 'Control de cambios'."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 128)", "explanation": "La opción 'Recuperar documentos sin guardar' se encuentra dentro de Archivo > Información > Administrar documento."}, {"id": "ej3-129", "topic": 36, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "Outlook 365 recibe correos electrónicos automáticamente desde el servidor de correo, pero si queremos forzar una recepción manual, ¿qué pasos hay que realizar?", "options": ["Pulsar el menú 'Enviar y recibir' y después 'Enviar todo'.", "Pulsar el menú 'Enviar y recibir' y después 'Actualizar carpeta'.", "Pulsar el menú 'Enviar y recibir', acto seguido 'Descargar' y por último 'Mostrar progreso'.", "Pulsar el menú 'Enviar y recibir' y después 'Descargar encabezados'."], "correct": 1, "article": "OEP 2024 (Ej. 3, Preg. 129)", "explanation": "En la pestaña 'Enviar y recibir', el comando 'Actualizar carpeta' fuerza la sincronización y recepción manual de correos."}, {"id": "ej3-130", "topic": 36, "examPart": 3, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "En el supuesto de que recibamos un correo dirigido a varios destinatarios a través de Outlook 365, si usamos la función 'Responder', ¿qué acción no se realiza de las siguientes?", "options": ["Rellena automáticamente el campo 'Para' con la dirección del remitente.", "Contesta al remitente y a todos los destinatarios del mensaje original.", "Permite escribir la respuesta encima o debajo del mensaje original.", "Responde sólo al remitente original."], "correct": 1, "article": "OEP 2024 (Ej. 3, Preg. 130)", "explanation": "'Responder' solo contesta al remitente original; para contestar a todos los destinatarios hay que usar 'Responder a todos'."}, {"id": "ej3-131", "topic": 36, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "Si queremos crear un grupo de correos en la 'Libreta de direcciones' de Outlook 365, ¿cómo se debe actuar?", "options": ["En la función 'Personas', en el menú 'Inicio', pulsar 'Nuevo contacto'.", "En la función 'Personas', en el menú 'Inicio', pulsar 'Nuevos elementos'.", "En el menú 'Carpeta', pulsar 'Compartir contactos'.", "En la función 'Personas', en el menú 'Inicio', pulsar 'Nuevo grupo de contactos'."], "correct": 3, "article": "OEP 2024 (Ej. 3, Preg. 131)", "explanation": "En Outlook 365, desde la vista 'Personas' > pestaña 'Inicio', se pulsa 'Nuevo grupo de contactos'."}, {"id": "ej3-132", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "La primera red interconectada, mediante la cual se crea el primer enlace por vía telefónica conmutada, recibe el nombre de:", "options": ["MOSAIC.", "GOPHER.", "ARPANET.", "WAIS."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 132)", "explanation": "ARPANET (1969) fue la red precursora de Internet."}, {"id": "ej3-133", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "La World Wide Web (WWW) permite (Señale la respuesta correcta):", "options": ["La consulta remota de archivos de hipertexto.", "El envío de correo electrónico.", "La consulta de la mensajería.", "La consulta de las conversaciones en línea."], "correct": 0, "article": "OEP 2024 (Ej. 3, Preg. 133)", "explanation": "La WWW es un sistema de distribución de documentos de hipertexto interconectados y accesibles a través de Internet."}, {"id": "ej3-134", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué es el protocolo HTTP?", "options": ["Un programa para enviar correos electrónicos.", "Un protocolo para enviar archivos por Bluetooth.", "Es el mecanismo principal que utilizan los navegadores web y los servidores para comunicarse entre sí a través de Internet.", "Un antivirus de Google."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 134)", "explanation": "HTTP (Hypertext Transfer Protocol) es el protocolo de transferencia de hipertexto usado entre navegadores y servidores web."}, {"id": "ej3-135", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué es una URL?", "options": ["Una herramienta de programación.", "Un tipo de conexión de red.", "La dirección única que se usa para acceder a una página web.", "Un antivirus gratuito."], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 135)", "explanation": "URL (Uniform Resource Locator) es la dirección web única que identifica un recurso en Internet."}, {"id": "ej3-136", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Qué protocolo se utiliza para enviar correos electrónicos?", "options": ["IP", "HTTP", "SMTP", "FTP"], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 136)", "explanation": "SMTP (Simple Mail Transfer Protocol) es el protocolo estándar para el envío de correos electrónicos."}, {"id": "ej3-137", "topic": 32, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En el ámbito de la seguridad informática, los ataques DDoS son:", "options": ["Sobrecargar un sistema con tráfico para hacerlo inaccesible.", "Un software malicioso como virus o troyanos.", "Intentos de obtener información confidencial haciéndose pasar por una entidad legítima.", "Fallos en el software."], "correct": 0, "article": "OEP 2024 (Ej. 3, Preg. 137)", "explanation": "Un ataque DDoS (Denegación de Servicio Distribuida) satura un servidor o red con tráfico masivo para dejarlo inaccesible."}, {"id": "ej3-138", "topic": 33, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Cómo se llama el asistente de voz de Windows 10?", "options": ["Alexa.", "Rita.", "Siri.", "Cortana."], "correct": 3, "article": "OEP 2024 (Ej. 3, Preg. 138)", "explanation": "Cortana es el asistente virtual de voz integrado en Windows 10."}, {"id": "ej3-139", "topic": 34, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "¿Con qué atajo de teclado se puede dar la forma de cursiva a un texto en Word 365 (en español)?", "options": ["Control + C", "Alt Gr + C", "Control + K", "Alt Gr + K"], "correct": 2, "article": "OEP 2024 (Ej. 3, Preg. 139)", "explanation": "En Word en español, el atajo para aplicar formato cursiva es Ctrl + K."}, {"id": "ej3-140", "topic": 37, "examPart": 3, "isOfficial": true, "trapTag": null, "question": "En España, en 1988 se pone en marcha un programa para construir una red de telecomunicaciones entre las universidades y centros de investigación, denominado Red:", "options": ["HTTP.", "VPN.", "ARPANET.", "IRIS."], "correct": 3, "article": "OEP 2024 (Ej. 3, Preg. 140)", "explanation": "RedIRIS es la red académica y de investigación española creada en 1988."}, {"id": "t01-03", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Además del Título Preliminar, la Constitución Española de 1978 contiene:", "options": ["9 Títulos.", "11 Títulos.", "10 Títulos.", "12 Títulos."], "correct": 2, "article": "Estructura CE 1978 (OEP 2017+18, Preg. 1)", "explanation": "La Constitución Española de 1978 se estructura en un Título Preliminar y 10 Títulos numerados (del I al X)."}, {"id": "t01-04", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "En el supuesto de inhabilitación del Rey para el ejercicio de su autoridad, corresponde reconocer esta imposibilidad a:", "options": ["El Gobierno de la Nación.", "Las Cortes Generales.", "El Jefe del Estado.", "El Consejo de Estado."], "correct": 1, "article": "Art. 59.2 CE (OEP 2017+18, Preg. 2)", "explanation": "Si el Rey se inhabilitare para el ejercicio de su autoridad, la imposibilidad debe ser reconocida por las Cortes Generales para que entre a ejercer la Regencia."}, {"id": "t01-05", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Las Cámaras podrán delegar en las Comisiones Legislativas Permanentes:", "options": ["Las cuestiones internacionales.", "Las leyes orgánicas y de bases.", "La reforma constitucional.", "La aprobación de proyectos de ley."], "correct": 3, "article": "Art. 75.2 y 3 CE (OEP 2017+18, Preg. 6)", "explanation": "Las Cámaras pueden delegar en las Comisiones Legislativas Permanentes la aprobación de proyectos o proposiciones de ley, quedando excluidas la reforma constitucional, cuestiones internacionales, leyes orgánicas y de bases y Presupuestos Generales del Estado."}, {"id": "t01-06", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "El derecho a la asistencia jurídica gratuita está contemplado en la Constitución Española en el artículo:", "options": ["117.", "25.", "116.", "119."], "correct": 3, "article": "Art. 119 CE (OEP 2017+18, Preg. 29)", "explanation": "El artículo 119 de la Constitución establece que la justicia será gratuita cuando así lo disponga la ley y, en todo caso, respecto de quienes acrediten insuficiencia de recursos para litigar."}, {"id": "t01-07", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "De los actos del Rey será responsable:", "options": ["El Jefe del Estado.", "El Presidente del Senado.", "La persona que los refrende.", "El Gobierno de la Nación."], "correct": 2, "article": "Art. 64.2 CE (OEP 2017+18 Incidencias, Preg. 1)", "explanation": "De los actos del Rey serán responsables las personas que los refrenden."}, {"id": "t01-08", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": "Trampa: Negativa", "question": "¿Cuál de las siguientes competencias no corresponde a las Cortes Generales?", "options": ["Sancionar y promulgar las leyes.", "Ejercer la potestad legislativa del Estado.", "Aprobar sus presupuestos.", "Controlar la acción del Gobierno."], "correct": 0, "article": "Arts. 62.a) y 66.2 CE (OEP 2017+18 Incidencias, Preg. 2)", "explanation": "Sancionar y promulgar las leyes corresponde al Rey (art. 62.a CE), no a las Cortes Generales."}, {"id": "t01-09", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "El Presidente del Tribunal Constitucional será nombrado por el Rey a propuesta del:", "options": ["Tribunal Constitucional.", "Congreso de los Diputados.", "Presidente del Gobierno.", "Gobierno de la Nación."], "correct": 0, "article": "Art. 160 CE (OEP 2017+18 Incidencias, Preg. 3)", "explanation": "El Presidente del Tribunal Constitucional es nombrado entre sus miembros por el Rey, a propuesta del mismo Tribunal en pleno, por un período de tres años."}, {"id": "t01-10", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "La protección de las personas físicas en relación con el tratamiento de datos personales es un:", "options": ["Derecho ordinario.", "Derecho fundamental protegido en el artículo 18.4 de la Constitución Española.", "Derecho de garantía procesal.", "Derecho protegido reglamentariamente."], "correct": 1, "article": "Art. 18.4 CE (OEP 2017+18 Incidencias, Preg. 29)", "explanation": "El artículo 18.4 CE consagra el derecho fundamental a la protección de datos personales frente al uso de la informática."}, {"id": "t01-11", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según la Constitución Española de 1978, el acto del Rey de la disolución prevista en el artículo 99 será refrendado por el:", "options": ["Presidente del Gobierno.", "Ministro competente.", "Presidente del Congreso.", "Presidente del Senado."], "correct": 2, "article": "Art. 64.1 CE (OEP 2020-22, Preg. 1)", "explanation": "La propuesta y nombramiento del Presidente del Gobierno, así como la disolución prevista en el artículo 99 CE, son refrendados por el Presidente del Congreso."}, {"id": "t01-12", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según la Constitución Española de 1978, las Cortes Generales podrán delegar en el Gobierno la potestad de dictar normas con rango de ley sobre materias determinadas no incluidas en el artículo 81; cuando se trate de refundir varios textos legales en uno solo, esta delegación legislativa se hará mediante:", "options": ["Ley de bases.", "Ley ordinaria.", "Ley Orgánica.", "Reglamento."], "correct": 1, "article": "Art. 82.2 CE (OEP 2020-22, Preg. 2)", "explanation": "La delegación legislativa se otorga mediante Ley de bases para textos articulados y mediante Ley ordinaria cuando se trata de refundir varios textos legales en uno solo."}, {"id": "t01-13", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Según la Constitución Española de 1978, los miembros del Tribunal Constitucional serán designados por un período de:", "options": ["Nueve años y se renovarán por terceras partes cada tres.", "Ocho años y se renovarán por terceras partes cada cuatro.", "Diez años y se renovarán por terceras partes cada cinco.", "Diez años y se renovarán por terceras partes cada cuatro."], "correct": 0, "article": "Art. 159.3 CE (OEP 2020-22, Preg. 3)", "explanation": "Los 12 miembros del Tribunal Constitucional son designados por un período de 9 años y se renuevan por terceras partes cada 3 años."}, {"id": "t01-14", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "Según la Constitución Española de 1978, si no hubiera ninguna persona a quien corresponda la Regencia, ésta será nombrada por:", "options": ["Las Cortes Generales.", "El Presidente del Gobierno.", "El Presidente del Gobierno, refrendado por el Congreso.", "El Presidente del Gobierno, refrendado por el Senado."], "correct": 0, "article": "Art. 59.3 CE (OEP 2023, Preg. 1)", "explanation": "Si no hubiere ninguna persona a quien corresponda la Regencia, ésta será nombrada por las Cortes Generales y se compondrá de una, tres o cinco personas."}, {"id": "t01-15", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": null, "question": "La delegación legislativa deberá otorgarse, cuando su objeto sea la formación de textos articulados, mediante:", "options": ["Ley de bases.", "Ley ordinaria.", "Ley Orgánica.", "Real Decreto-ley."], "correct": 0, "article": "Art. 82.2 CE (OEP 2023, Preg. 2)", "explanation": "Cuando el objeto de la delegación legislativa sea la formación de textos articulados, deberá otorgarse mediante una Ley de bases."}, {"id": "t01-16", "topic": 1, "examPart": 1, "isOfficial": true, "trapTag": "Plazo crítico", "question": "Los Decretos-leyes deberán ser inmediatamente sometidos a debate y votación de totalidad al Congreso de los Diputados, convocado al efecto si no estuviere reunido, en el plazo de:", "options": ["Los treinta días siguientes a su promulgación.", "Los quince días siguientes a su promulgación.", "Los diez días siguientes a su promulgación.", "Los cinco días siguientes a su promulgación."], "correct": 0, "article": "Art. 86.2 CE (OEP 2023, Preg. 3)", "explanation": "Los Decretos-leyes deben ser sometidos a debate y votación de totalidad al Congreso en el plazo de los 30 días siguientes a su promulgación."}];
+
+const STORAGE_KEYS = {
+  questions: 'opotactica27_questions_v2',
+  stats: 'opotactica27_stats_v2',
+  history: 'opotactica27_history_v2',
+  settings: 'opotactica27_settings_v2',
+  cloud: 'opotactica27_cloud_v2'
+};
+
+let state = {
+  questions: [],
+  stats: {},
+  history: [],
+  settings: { penalty: 0.25 },
+  cloud: null, // { config, syncId }
+  exam: null,
+  lastAudit: null
+};
+
+let timerInterval = null;
+let firestoreDb = null;
+
+function loadState() {
+  try {
+    // Migrate from v1 if v2 is empty
+    const savedQ = JSON.parse(localStorage.getItem(STORAGE_KEYS.questions))
+      || JSON.parse(localStorage.getItem('opotactica27_questions_v1'));
+    state.questions = Array.isArray(savedQ) && savedQ.length ? savedQ : JSON.parse(JSON.stringify(INITIAL_QUESTIONS));
+    // Ensure any new initial questions are merged in
+    const existingKeys = new Set(state.questions.map(q => q.question.trim().toLowerCase()));
+    INITIAL_QUESTIONS.forEach(q => {
+      const k = q.question.trim().toLowerCase();
+      if (!existingKeys.has(k)) { state.questions.push(q); existingKeys.add(k); }
+    });
+
+    state.stats = JSON.parse(localStorage.getItem(STORAGE_KEYS.stats))
+      || JSON.parse(localStorage.getItem('opotactica27_stats_v1')) || {};
+    state.history = JSON.parse(localStorage.getItem(STORAGE_KEYS.history))
+      || JSON.parse(localStorage.getItem('opotactica27_history_v1')) || [];
+    state.settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings))
+      || JSON.parse(localStorage.getItem('opotactica27_settings_v1')) || { penalty: 0.25 };
+    state.cloud = JSON.parse(localStorage.getItem(STORAGE_KEYS.cloud)) || null;
+  } catch (e) {
+    state.questions = JSON.parse(JSON.stringify(INITIAL_QUESTIONS));
+    state.stats = {};
+    state.history = [];
+    state.settings = { penalty: 0.25 };
+    state.cloud = null;
+  }
+  document.getElementById('penalty-select').value = String(state.settings.penalty);
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEYS.questions, JSON.stringify(state.questions));
+  localStorage.setItem(STORAGE_KEYS.stats, JSON.stringify(state.stats));
+  localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(state.history));
+  localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings));
+  if (state.cloud) localStorage.setItem(STORAGE_KEYS.cloud, JSON.stringify(state.cloud));
+}
+
+function saveSettings() {
+  state.settings.penalty = parseFloat(document.getElementById('penalty-select').value);
+  saveState();
+  syncMetaToCloud();
+  showToast('Configuración guardada.');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function setCloudPill(status, text) {
+  const el = document.getElementById('cloud-status-pill');
+  el.className = 'cloud-pill' + (status ? ' ' + status : '');
+  el.textContent = text;
+}
+
+// ==================== FIREBASE CLOUD SYNC ====================
+function parseFirebaseConfigInput(raw) {
+  let s = raw.trim();
+  // Strip variable declaration if user pasted `const firebaseConfig = { ... };`
+  const start = s.indexOf('{');
+  const end = s.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('No se encontró un bloque { ... } de configuración.');
+  s = s.slice(start, end + 1);
+  // Convert unquoted JS object keys to quoted JSON keys
+  s = s.replace(/([{,\s])([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+  // Replace single quotes with double quotes
+  s = s.replace(/'/g, '"');
+  // Remove trailing commas
+  s = s.replace(/,\s*}/g, '}');
+  const cfg = JSON.parse(s);
+  if (!cfg.apiKey || !cfg.projectId) throw new Error('Faltan campos obligatorios (apiKey o projectId).');
+  return cfg;
+}
+
+async function initFirebase(config, syncId, shouldPull = true) {
+  try {
+    if (typeof firebase === 'undefined') {
+      setCloudPill('error', '⚠️ Sin conexión a Firebase');
+      return false;
+    }
+    if (firebase.apps.length) {
+      await Promise.all(firebase.apps.map(a => a.delete()));
+    }
+    firebase.initializeApp(config);
+    firestoreDb = firebase.firestore();
+    state.cloud = { config, syncId };
+    saveState();
+    setCloudPill('connected', `☁️ Nube: ${syncId}`);
+    updateCloudUI();
+    if (shouldPull) {
+      await pullFromCloud(false);
+    }
+    return true;
+  } catch (err) {
+    console.error('Firebase init error:', err);
+    setCloudPill('error', '⚠️ Error nube');
+    showToast('Error al conectar con Firebase: ' + err.message);
+    return false;
+  }
+}
+
+async function connectFirebaseFromUI() {
+  const syncId = (document.getElementById('cloud-sync-id').value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  const rawCfg = document.getElementById('cloud-config-input').value;
+  if (!syncId) { alert('Introduce un identificador de perfil válido (letras, números o guiones).'); return; }
+  try {
+    const cfg = parseFirebaseConfigInput(rawCfg);
+    setCloudPill('syncing', '⏳ Conectando...');
+    const ok = await initFirebase(cfg, syncId, true);
+    if (ok) {
+      await syncAllToCloud(false);
+      showToast('¡Nube conectada y sincronizada! Todo se guardará automáticamente.');
+    }
+  } catch (e) {
+    alert('Revisa tu firebaseConfig: ' + e.message);
+  }
+}
+
+function disconnectCloud() {
+  if (!confirm('¿Desconectar la sincronización en la nube en este dispositivo? Tus datos locales seguirán intactos.')) return;
+  state.cloud = null;
+  firestoreDb = null;
+  localStorage.removeItem(STORAGE_KEYS.cloud);
+  setCloudPill('', 'Solo local');
+  updateCloudUI();
+  showToast('Nube desconectada.');
+}
+
+function updateCloudUI() {
+  const box = document.getElementById('cloud-status-box');
+  const connected = Boolean(firestoreDb && state.cloud);
+  document.getElementById('btn-cloud-push').disabled = !connected;
+  document.getElementById('btn-cloud-pull').disabled = !connected;
+  document.getElementById('btn-cloud-disconnect').disabled = !connected;
+
+  if (state.cloud) {
+    document.getElementById('cloud-sync-id').value = state.cloud.syncId || 'mi-oposicion-2027';
+    document.getElementById('cloud-config-input').value = JSON.stringify(state.cloud.config, null, 2);
+  }
+
+  if (connected) {
+    box.className = 'coach-box good';
+    box.innerHTML = `<h4>☁️ Conectado a Firebase Firestore (Perfil: ${state.cloud.syncId})</h4>
+      <p>Proyecto: <strong>${state.cloud.config.projectId}</strong>. Cada bloque JSON que importes y cada examen que termines se guarda automáticamente en la nube por temas.</p>`;
+  } else {
+    box.className = 'coach-box';
+    box.innerHTML = `<h4>Estado actual: Solo almacenamiento local</h4>
+      <p>Tus datos se guardan en este navegador. Configura Firebase abajo para activar la sincronización automática multi-dispositivo.</p>`;
+  }
+}
+
+async function syncMetaToCloud() {
+  if (!firestoreDb || !state.cloud) return;
+  try {
+    setCloudPill('syncing', '⏳ Guardando...');
+    const ref = firestoreDb.collection('opotactica_profiles').doc(state.cloud.syncId);
+    await ref.set({
+      stats: state.stats,
+      history: state.history,
+      settings: state.settings,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    setCloudPill('connected', `☁️ Nube: ${state.cloud.syncId}`);
+  } catch (e) {
+    console.error(e);
+    setCloudPill('error', '⚠️ Error al guardar');
+  }
+}
+
+async function syncTopicsToCloud(topicIds) {
+  if (!firestoreDb || !state.cloud) return;
+  try {
+    setCloudPill('syncing', '⏳ Subiendo temas...');
+    const base = firestoreDb.collection('opotactica_profiles').doc(state.cloud.syncId).collection('topics');
+    const uniqueTopics = [...new Set(topicIds)];
+    for (const tid of uniqueTopics) {
+      const tQuestions = state.questions.filter(q => q.topic === tid);
+      await base.doc('topic_' + tid).set({
+        topic: tid,
+        count: tQuestions.length,
+        questions: tQuestions,
+        updatedAt: new Date().toISOString()
+      });
+    }
+    await syncMetaToCloud();
+  } catch (e) {
+    console.error(e);
+    setCloudPill('error', '⚠️ Error al subir');
+    showToast('Error al subir a la nube: ' + e.message);
+  }
+}
+
+async function syncAllToCloud(notify = false) {
+  if (!firestoreDb || !state.cloud) return;
+  const activeTopics = [...new Set(state.questions.map(q => q.topic))];
+  await syncTopicsToCloud(activeTopics);
+  if (notify) showToast(`Sincronizados ${activeTopics.length} temas y todas tus estadísticas en la nube.`);
+}
+
+async function pullFromCloud(notify = false) {
+  if (!firestoreDb || !state.cloud) return;
+  try {
+    setCloudPill('syncing', '⏳ Descargando...');
+    const docRef = firestoreDb.collection('opotactica_profiles').doc(state.cloud.syncId);
+    const snap = await docRef.get();
+    if (snap.exists) {
+      const data = snap.data();
+      if (data.stats) {
+        Object.keys(data.stats).forEach(qid => {
+          const remote = data.stats[qid];
+          const local = state.stats[qid];
+          if (!local || (remote.attempts || 0) >= (local.attempts || 0)) {
+            state.stats[qid] = remote;
+          }
+        });
+      }
+      if (Array.isArray(data.history)) {
+        const byId = new Map();
+        [...state.history, ...data.history].forEach(h => byId.set(h.id, h));
+        state.history = Array.from(byId.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 100);
+      }
+      if (data.settings) {
+        state.settings = { ...state.settings, ...data.settings };
+        document.getElementById('penalty-select').value = String(state.settings.penalty);
+      }
+    }
+
+    const topicsSnap = await docRef.collection('topics').get();
+    const existingKeys = new Set(state.questions.map(q => q.question.trim().toLowerCase()));
+    let pulled = 0;
+    topicsSnap.forEach(doc => {
+      const d = doc.data();
+      if (Array.isArray(d.questions)) {
+        d.questions.forEach(q => {
+          if (q && q.question) {
+            const k = q.question.trim().toLowerCase();
+            if (!existingKeys.has(k)) {
+              state.questions.push(q);
+              existingKeys.add(k);
+              pulled++;
+            }
+          }
+        });
+      }
+    });
+
+    saveState();
+    renderDashboard();
+    renderBankCoverage();
+    setCloudPill('connected', `☁️ Nube: ${state.cloud.syncId}`);
+    if (notify) showToast(`Descarga completada: +${pulled} preguntas nuevas desde la nube.`);
+  } catch (e) {
+    console.error(e);
+    setCloudPill('error', '⚠️ Error lectura');
+    if (notify) showToast('Error al descargar de la nube: ' + e.message);
+  }
+}
+
+// ==================== NAVIGATION & DASHBOARD ====================
+function switchView(name) {
+  if (state.exam && name !== 'exam') {
+    if (!confirm('Tienes un examen en curso. ¿Seguro que quieres salir sin corregir?')) return;
+    stopTimer();
+    state.exam = null;
+  }
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  const navMap = { dashboard: 0, topics: 1, stats: 2, bank: 3, cloud: 4 };
+  if (navMap[name] !== undefined) document.querySelectorAll('nav button')[navMap[name]].classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'topics') renderTopics();
+  if (name === 'stats') renderStatsView();
+  if (name === 'bank') renderBankCoverage();
+  if (name === 'cloud') updateCloudUI();
+  window.scrollTo(0, 0);
+}
+
+function getWrongQuestions() {
+  return state.questions.filter(q => state.stats[q.id] && state.stats[q.id].lastWrong);
+}
+
+function getTrapQuestions() {
+  const negRegex = /\b(incorrecta|no\s+es|no\s+corresponde|no\s+será|no\s+podrá|salvo|excepto|excepción|nunca|ningún|ninguna)\b/i;
+  return state.questions.filter(q => q.trapTag || negRegex.test(q.question));
+}
+
+function renderDashboard() {
+  const totalQ = state.questions.length;
+  const wrongQ = getWrongQuestions().length;
+  const officialQ = state.questions.filter(q => q.isOfficial).length;
+  const trapQ = getTrapQuestions().length;
+  const avgScore = state.history.length
+    ? (state.history.reduce((a, h) => a + h.netScore10, 0) / state.history.length).toFixed(2)
+    : '—';
+
+  document.getElementById('dashboard-kpis').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Banco Cargado</div>
+      <div class="kpi-value">${totalQ}</div>
+      <div class="kpi-sub">${officialQ} oficiales · ${trapQ} trampa/reforma</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Nota Media Neta</div>
+      <div class="kpi-value">${avgScore} <span style="font-size:14px;color:var(--muted);">/10</span></div>
+      <div class="kpi-sub">${state.history.length} sesiones auditadas</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Fallos Pendientes</div>
+      <div class="kpi-value" style="color:${wrongQ > 0 ? 'var(--danger)' : 'var(--success)'};">${wrongQ}</div>
+      <div class="kpi-sub">Listos para repaso dirigido</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Cobertura Global</div>
+      <div class="kpi-value">${Math.min(100, Math.round((totalQ / 3700) * 100))}%</div>
+      <div class="kpi-sub">Meta: 3.700 preg. (100 × 37 temas)</div>
+    </div>
+  `;
+
+  const caseSel = document.getElementById('ej2-case-select');
+  caseSel.innerHTML = CASES.map(c => {
+    const count = state.questions.filter(q => q.caseId === c.id).length;
+    return `<option value="${c.id}">${c.title} (${count} preg.)</option>`;
+  }).join('');
+
+  const btnWrong = document.getElementById('btn-wrong-mode');
+  btnWrong.disabled = wrongQ === 0;
+  document.getElementById('wrong-count-desc').textContent = wrongQ > 0
+    ? `Tienes ${wrongQ} preguntas falladas pendientes de dominar.`
+    : 'Aún no tienes fallos registrados. Completa un test para activar este modo.';
+}
+
+function renderTopics() {
+  const filter = document.getElementById('topic-part-filter').value;
+  const grid = document.getElementById('topic-grid');
+  const filtered = TOPICS.filter(t => {
+    const qs = state.questions.filter(q => q.topic === t.id);
+    if (filter === '1') return t.part === 1;
+    if (filter === '3') return t.part === 3;
+    if (filter === 'loaded') return qs.length > 0;
+    return true;
+  });
+
+  grid.innerHTML = filtered.map(t => {
+    const qs = state.questions.filter(q => q.topic === t.id);
+    const pctCov = Math.min(100, Math.round((qs.length / 100) * 100));
+    let attempts = 0, correct = 0;
+    qs.forEach(q => {
+      const st = state.stats[q.id];
+      if (st) { attempts += st.attempts; correct += st.correct; }
+    });
+    const mastery = attempts > 0 ? Math.round((correct / attempts) * 100) : null;
+    return `
+      <div class="topic-card">
+        <div>
+          <div class="topic-head">
+            <span class="topic-num">TEMA ${t.id} · ${t.part === 3 ? 'EJ. 3 OFIMÁTICA' : 'EJ. 1/2 JURÍDICO'}</span>
+            ${mastery !== null ? `<span class="pill ${mastery >= 75 ? 'pill-green' : mastery >= 50 ? 'pill-warn' : 'pill-red'}">${mastery}% dominio</span>` : `<span class="pill pill-blue">Sin practicar</span>`}
+          </div>
+          <div class="topic-title">${t.title}</div>
+        </div>
+        <div>
+          <div class="topic-meta" style="margin-bottom:4px;">
+            <span>Preguntas: <strong>${qs.length} / 100</strong></span>
+            <span>${pctCov}%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill ${pctCov >= 100 ? 'good' : ''}" style="width:${pctCov}%"></div></div>
+          <div class="controls-row" style="margin-top:10px;">
+            <button class="btn btn-primary btn-sm" ${qs.length === 0 ? 'disabled' : ''} onclick="startExamByTopic(${t.id})">Entrenar (${qs.length})</button>
+            <button class="btn btn-outline btn-sm" onclick="copyPhase2Prompt(${t.id}, ${qs.length})">Pedir +25 preg.</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ==================== EXAM ENGINE ====================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startExamSession({ title, questions, durationMinutes, caseObj = null, examPart = 1 }) {
+  if (!questions.length) { showToast('No hay preguntas disponibles para esta selección.'); return; }
+  const order = document.getElementById('order-select').value;
+  const finalQs = (order === 'random' && !caseObj) ? shuffle(questions) : [...questions];
+
+  state.exam = {
+    title, examPart, caseObj,
+    questions: finalQs,
+    currentIndex: 0,
+    answers: {},
+    confidence: {},
+    timePerQ: {},
+    questionStartTs: Date.now(),
+    totalSeconds: durationMinutes * 60,
+    remainingSeconds: durationMinutes * 60,
+    startedAt: Date.now()
+  };
+
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-exam').classList.add('active');
+  document.getElementById('exam-title').textContent = title;
+
+  const split = document.getElementById('exam-split');
+  const casePanel = document.getElementById('case-panel');
+  if (caseObj) {
+    split.classList.add('with-case');
+    casePanel.style.display = 'block';
+    document.getElementById('case-title').textContent = caseObj.title;
+    document.getElementById('case-text').textContent = caseObj.text;
+  } else {
+    split.classList.remove('with-case');
+    casePanel.style.display = 'none';
+  }
+
+  startTimer();
+  renderCurrentQuestion();
+  window.scrollTo(0, 0);
+}
+
+function startExamByPart(part) {
+  const pool = state.questions.filter(q => q.examPart === part);
+  const countEl = part === 1 ? document.getElementById('ej1-count') : document.getElementById('ej3-count');
+  const desired = parseInt(countEl.value, 10);
+  const selected = shuffle(pool).slice(0, desired);
+  const mins = part === 1 ? Math.max(10, Math.round(selected.length * 0.9)) : Math.max(10, Math.round(selected.length * 1.1));
+  startExamSession({
+    title: part === 1 ? `Ejercicio 1 — Test Teórico (${selected.length} preg.)` : `Ejercicio 3 — Ofimática (${selected.length} preg.)`,
+    questions: selected, durationMinutes: mins, examPart: part
+  });
+}
+
+function startPracticalCase() {
+  const caseId = document.getElementById('ej2-case-select').value;
+  const caseObj = CASES.find(c => c.id === caseId);
+  const qs = state.questions.filter(q => q.caseId === caseId);
+  startExamSession({ title: `Ejercicio 2 — ${caseObj.title}`, questions: qs, durationMinutes: 25, caseObj, examPart: 2 });
+}
+
+function startExamByTopic(topicId) {
+  const t = TOPICS.find(x => x.id === topicId);
+  const qs = state.questions.filter(q => q.topic === topicId);
+  startExamSession({
+    title: `Tema ${topicId}: ${t.title}`,
+    questions: qs.slice(0, 50),
+    durationMinutes: Math.max(10, Math.round(Math.min(qs.length, 50) * 0.95)),
+    examPart: t.part
+  });
+}
+
+function startSpecialMode(mode) {
+  if (mode === 'wrong') {
+    const qs = getWrongQuestions();
+    startExamSession({ title: 'Repaso de Fallos Pendientes', questions: qs, durationMinutes: Math.max(10, qs.length), examPart: 1 });
+  } else if (mode === 'traps') {
+    const qs = getTrapQuestions();
+    startExamSession({ title: 'Trampas y Reformas 2025–2027', questions: shuffle(qs).slice(0, 25), durationMinutes: 25, examPart: 1 });
+  } else if (mode === 'official') {
+    const qs = state.questions.filter(q => q.isOfficial && q.examPart !== 2);
+    startExamSession({ title: 'Preguntas Oficiales (Depuradas 2027)', questions: shuffle(qs).slice(0, 25), durationMinutes: 25, examPart: 1 });
+  }
+}
+
+function recordCurrentQuestionTime() {
+  if (!state.exam) return;
+  const idx = state.exam.currentIndex;
+  state.exam.timePerQ[idx] = (state.exam.timePerQ[idx] || 0) + ((Date.now() - state.exam.questionStartTs) / 1000);
+  state.exam.questionStartTs = Date.now();
+}
+
+function startTimer() {
+  stopTimer();
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    if (!state.exam) return;
+    state.exam.remainingSeconds--;
+    updateTimerDisplay();
+    if (state.exam.remainingSeconds <= 0) {
+      stopTimer();
+      showToast('Tiempo agotado. Corrigiendo examen...');
+      finishExam(true);
+    }
+  }, 1000);
+}
+
+function stopTimer() { if (timerInterval) clearInterval(timerInterval); timerInterval = null; }
+
+function updateTimerDisplay() {
+  const el = document.getElementById('exam-timer');
+  const s = Math.max(0, state.exam.remainingSeconds);
+  el.textContent = `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
+  el.classList.toggle('urgent', s < 120);
+}
+
+function renderCurrentQuestion() {
+  const ex = state.exam;
+  const idx = ex.currentIndex;
+  const q = ex.questions[idx];
+  document.getElementById('exam-subtitle').textContent = `Pregunta ${idx + 1} de ${ex.questions.length} · Penalización: -${state.settings.penalty}`;
+
+  document.getElementById('q-meta').innerHTML = [
+    `<span class="pill pill-blue">Tema ${q.topic}</span>`,
+    `<span class="pill pill-purple">Ej. ${q.examPart}</span>`,
+    q.isOfficial ? `<span class="pill pill-green">Oficial</span>` : '',
+    q.trapTag ? `<span class="pill pill-warn">${q.trapTag}</span>` : ''
+  ].join(' ');
+  document.getElementById('q-text').textContent = `${idx + 1}. ${q.question}`;
+
+  const conf = ex.confidence[idx] || null;
+  ['sure','5050','guess','blank'].forEach(c => {
+    document.getElementById('conf-' + c).className = 'conf-btn' + (conf === c ? ' sel-' + c : '');
+  });
+
+  const letters = ['A', 'B', 'C', 'D'];
+  const selAns = ex.answers[idx];
+  document.getElementById('q-options').innerHTML = q.options.map((opt, i) => `
+    <button class="opt-btn ${selAns === i ? 'selected' : ''}" onclick="selectOption(${i})">
+      <span class="opt-letter">${letters[i]})</span>
+      <span>${opt}</span>
+    </button>
+  `).join('');
+
+  document.getElementById('btn-prev').disabled = idx === 0;
+  document.getElementById('btn-next').textContent = idx === ex.questions.length - 1 ? 'Finalizar y Auditar →' : 'Siguiente →';
+
+  document.getElementById('q-nav-grid').innerHTML = ex.questions.map((_, i) => {
+    let cls = 'q-dot';
+    if (i === idx) cls += ' current';
+    else if (ex.answers[i] !== undefined && ex.answers[i] !== null) cls += ' answered';
+    else if (ex.confidence[i] === 'blank') cls += ' blank-marked';
+    return `<button class="${cls}" onclick="jumpToQuestion(${i})">${i + 1}</button>`;
+  }).join('');
+}
+
+function setConfidence(level) {
+  const idx = state.exam.currentIndex;
+  state.exam.confidence[idx] = level;
+  if (level === 'blank') state.exam.answers[idx] = null;
+  renderCurrentQuestion();
+}
+
+function selectOption(optIndex) {
+  const idx = state.exam.currentIndex;
+  if (state.exam.answers[idx] === optIndex) {
+    state.exam.answers[idx] = null;
+  } else {
+    state.exam.answers[idx] = optIndex;
+    if (state.exam.confidence[idx] === 'blank') state.exam.confidence[idx] = 'sure';
+  }
+  renderCurrentQuestion();
+}
+
+function moveQuestion(delta) {
+  recordCurrentQuestionTime();
+  const next = state.exam.currentIndex + delta;
+  if (next >= state.exam.questions.length) { finishExam(); return; }
+  if (next >= 0) { state.exam.currentIndex = next; renderCurrentQuestion(); }
+}
+
+function jumpToQuestion(i) { recordCurrentQuestionTime(); state.exam.currentIndex = i; renderCurrentQuestion(); }
+
+function cancelExam() {
+  if (!confirm('¿Salir del examen actual?')) return;
+  stopTimer();
+  state.exam = null;
+  switchView('dashboard');
+}
+
+function finishExam(force = false) {
+  recordCurrentQuestionTime();
+  const ex = state.exam;
+  const answeredCount = Object.values(ex.answers).filter(v => v !== null && v !== undefined).length;
+  if (!force && answeredCount < ex.questions.length) {
+    if (!confirm(`Tienes ${ex.questions.length - answeredCount} pregunta(s) en blanco. ¿Finalizar y auditar?`)) return;
+  }
+  stopTimer();
+
+  const pen = state.settings.penalty;
+  const total = ex.questions.length;
+  let correct = 0, wrong = 0, blank = 0;
+
+  const risk = {
+    sure: { right: 0, wrong: 0 },
+    '5050': { right: 0, wrong: 0, blank: 0 },
+    guess: { right: 0, wrong: 0, blank: 0 },
+    untagged: { right: 0, wrong: 0 }
+  };
+  const negRegex = /\b(incorrecta|no\s+es|no\s+corresponde|no\s+será|no\s+podrá|salvo|excepto|excepción|nunca|ningún|ninguna)\b/i;
+  let negTotal = 0, negWrong = 0, totalTimeSec = 0;
+
+  const details = ex.questions.map((q, i) => {
+    const ans = ex.answers[i] !== undefined ? ex.answers[i] : null;
+    const conf = ex.confidence[i] || (ans === null ? 'blank' : 'untagged');
+    const sec = Math.round(ex.timePerQ[i] || 0);
+    totalTimeSec += sec;
+
+    const isNeg = negRegex.test(q.question) || (q.trapTag && q.trapTag.toLowerCase().includes('negativa'));
+    if (isNeg) negTotal++;
+
+    let status = 'blank';
+    if (ans === null) {
+      blank++;
+      if (conf === '5050') risk['5050'].blank++;
+      if (conf === 'guess') risk.guess.blank++;
+    } else if (ans === q.correct) {
+      correct++; status = 'correct';
+      if (risk[conf]) risk[conf].right++;
+      if (!state.stats[q.id]) state.stats[q.id] = { attempts: 0, correct: 0, lastWrong: false };
+      state.stats[q.id].attempts++;
+      state.stats[q.id].correct++;
+      state.stats[q.id].lastWrong = false;
+    } else {
+      wrong++; status = 'wrong';
+      if (isNeg) negWrong++;
+      if (risk[conf]) risk[conf].wrong++;
+      if (!state.stats[q.id]) state.stats[q.id] = { attempts: 0, correct: 0, lastWrong: false };
+      state.stats[q.id].attempts++;
+      state.stats[q.id].lastWrong = true;
+    }
+    return { q, ans, conf, status, sec, isNeg };
+  });
+
+  const netHits = correct - (wrong * pen);
+  const netScore10 = Math.max(0, (netHits / total) * 10);
+  const penaltyLost10 = (wrong * pen / total) * 10;
+  const guessNet = risk.guess.right - (risk.guess.wrong * pen);
+  const scoreWithoutGuess10 = Math.max(0, ((netHits - guessNet) / total) * 10);
+  const fiftyNet = risk['5050'].right - (risk['5050'].wrong * pen);
+  const avgSec = total > 0 ? Math.round(totalTimeSec / total) : 0;
+
+  const nowTs = Date.now();
+  const audit = {
+    id: 'run-' + nowTs,
+    ts: nowTs,
+    date: new Date().toLocaleString('es-ES'),
+    title: ex.title, examPart: ex.examPart,
+    total, correct, wrong, blank, penalty: pen,
+    netHits: Number(netHits.toFixed(2)),
+    netScore10: Number(netScore10.toFixed(2)),
+    penaltyLost10: Number(penaltyLost10.toFixed(2)),
+    risk, guessNet: Number(guessNet.toFixed(2)),
+    scoreWithoutGuess10: Number(scoreWithoutGuess10.toFixed(2)),
+    fiftyNet: Number(fiftyNet.toFixed(2)),
+    negTotal, negWrong, avgSec, details
+  };
+
+  state.lastAudit = audit;
+  state.history.unshift({
+    id: audit.id, ts: nowTs, date: audit.date, title: audit.title,
+    examPart: audit.examPart, total, correct, wrong, blank,
+    netScore10: audit.netScore10, avgSec: audit.avgSec,
+    fiftyNet: audit.fiftyNet, guessNet: audit.guessNet,
+    sureWrong: risk.sure.wrong, negTotal, negWrong
+  });
+  if (state.history.length > 100) state.history.pop();
+  state.exam = null;
+  saveState();
+  syncMetaToCloud(); // Auto-save stats & history to Firebase!
+  renderAuditView(audit);
+}
+
+function renderAuditView(a) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-audit').classList.add('active');
+
+  document.getElementById('audit-banner').innerHTML = `
+    <h2>Auditoría Finalizada — ${a.title}</h2>
+    <p style="font-size:13px;color:#cbd5e1;">Penalización: -${a.penalty} · Ritmo medio: ${a.avgSec} seg/pregunta</p>
+  `;
+
+  document.getElementById('audit-kpis').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Nota Neta Real</div>
+      <div class="kpi-value" style="color:${a.netScore10 >= 7 ? 'var(--success)' : a.netScore10 >= 5 ? 'var(--warn)' : 'var(--danger)'};">${a.netScore10.toFixed(2)} <span style="font-size:14px;color:var(--muted);">/10</span></div>
+      <div class="kpi-sub">${a.netHits} aciertos netos de ${a.total}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Desglose</div>
+      <div class="kpi-value" style="font-size:20px;">
+        <span style="color:var(--success);">${a.correct}✓</span> ·
+        <span style="color:var(--danger);">${a.wrong}✗</span> ·
+        <span style="color:var(--muted);">${a.blank}○</span>
+      </div>
+      <div class="kpi-sub">Penalización: -${a.penaltyLost10.toFixed(2)} pts</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Rentabilidad 50/50</div>
+      <div class="kpi-value" style="color:${a.fiftyNet >= 0 ? 'var(--success)' : 'var(--danger)'};">${a.fiftyNet >= 0 ? '+' : ''}${a.fiftyNet}</div>
+      <div class="kpi-sub">${a.risk['5050'].right} aciertos / ${a.risk['5050'].wrong} fallos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Control de Ritmo</div>
+      <div class="kpi-value" style="color:${a.avgSec <= 55 ? 'var(--success)' : 'var(--warn)'};">${a.avgSec}s</div>
+      <div class="kpi-sub">Objetivo Ej. 1: 50–55 seg/preg.</div>
+    </div>
+  `;
+
+  const diags = [];
+  const guessAnswered = a.risk.guess.right + a.risk.guess.wrong;
+  if (guessAnswered > 0 && a.guessNet < 0) {
+    diags.push(`<div class="coach-box alert"><h4>⚠️ Pérdida de puntos por arriesgar en dudas de 3–4 opciones</h4>
+      <p>Contestaste <strong>${guessAnswered}</strong> pregunta(s) con duda amplia (${a.risk.guess.right} aciertos, ${a.risk.guess.wrong} fallos), perdiendo <strong>${Math.abs(a.guessNet).toFixed(2)} aciertos netos</strong>. <strong>Dejándolas en blanco habrías subido de ${a.netScore10.toFixed(2)} a ${a.scoreWithoutGuess10.toFixed(2)} sobre 10.</strong></p></div>`);
+  }
+  const fiftyAnswered = a.risk['5050'].right + a.risk['5050'].wrong;
+  if (fiftyAnswered > 0) {
+    diags.push(`<div class="coach-box ${a.fiftyNet >= 0 ? 'good' : 'alert'}"><h4>⚖️ Rentabilidad en dudas 50/50</h4>
+      <p>Balance de tus <strong>${fiftyAnswered}</strong> dudas entre 2 opciones: <strong>${a.fiftyNet >= 0 ? '+' : ''}${a.fiftyNet} aciertos netos</strong> (${a.risk['5050'].right} aciertos / ${a.risk['5050'].wrong} fallos). Contestar en 50/50 suma puntos a largo plazo.</p></div>`);
+  }
+  if (a.risk.sure.wrong > 0) {
+    diags.push(`<div class="coach-box alert"><h4>🎯 Alerta de falsa seguridad ("Seguras" falladas)</h4>
+      <p>Has fallado <strong>${a.risk.sure.wrong}</strong> pregunta(s) marcadas como <strong>Segura</strong>. Revisa el artículo exacto abajo para corregir el concepto antes del examen.</p></div>`);
+  }
+  if (a.negTotal > 0 && a.negWrong > 0) {
+    diags.push(`<div class="coach-box alert"><h4>🔎 Detector de Fallos de Lectura (Negativas y Trampas)</h4>
+      <p>Has fallado <strong>${a.negWrong} de ${a.negTotal}</strong> preguntas negativas/trampa. Subraya mentalmente "NO" o "INCORRECTA" antes de leer las opciones.</p></div>`);
+  }
+  diags.push(`<div class="coach-box ${a.avgSec <= 55 ? 'good' : ''}"><h4>⏱️ Ritmo: ${a.avgSec} segundos/pregunta</h4>
+    <p>${a.avgSec <= 55 ? 'Excelente ritmo dentro del objetivo oficial (≤ 55s/pregunta).' : 'Ritmo algo lento para el Ej. 1 oficial (50–55s). Usa la técnica de 2 vueltas para no atascarte.'}</p></div>`);
+
+  document.getElementById('audit-diagnostics').innerHTML = diags.join('');
+  document.getElementById('review-filter').value = 'all';
+  renderAuditReview();
+  window.scrollTo(0, 0);
+}
+
+function renderAuditReview() {
+  const a = state.lastAudit;
+  if (!a) return;
+  const filter = document.getElementById('review-filter').value;
+  const letters = ['A', 'B', 'C', 'D'];
+  const confLabels = { sure: 'Segura', '5050': 'Duda 50/50', guess: 'Duda 3-4', blank: 'En blanco', untagged: 'Sin marcar' };
+  const items = a.details.filter(d => filter === 'all' || d.status === filter);
+
+  document.getElementById('audit-review-list').innerHTML = items.length ? items.map(d => `
+    <div class="review-item ${d.status}">
+      <div class="q-meta">
+        <span class="pill ${d.status === 'correct' ? 'pill-green' : d.status === 'wrong' ? 'pill-red' : 'pill-blue'}">
+          ${d.status === 'correct' ? 'ACIERTO' : d.status === 'wrong' ? 'FALLO' : 'EN BLANCO'}
+        </span>
+        <span class="pill pill-blue">Tema ${d.q.topic}</span>
+        <span class="pill pill-purple">Seguridad: ${confLabels[d.conf] || d.conf}</span>
+        <span class="pill pill-blue">${d.sec}s</span>
+        ${d.q.trapTag ? `<span class="pill pill-warn">${d.q.trapTag}</span>` : ''}
+      </div>
+      <div style="font-weight:600;margin-bottom:8px;">${d.q.question}</div>
+      <div style="font-size:13px;">
+        <div><strong>Tu respuesta:</strong> ${d.ans !== null ? `${letters[d.ans]}) ${d.q.options[d.ans]}` : '<em>En blanco</em>'}</div>
+        <div style="color:var(--success);margin-top:3px;"><strong>Correcta:</strong> ${letters[d.q.correct]}) ${d.q.options[d.q.correct]}</div>
+      </div>
+      <div class="explanation-box"><strong>${d.q.article}:</strong> ${d.q.explanation}</div>
+    </div>
+  `).join('') : '<p style="color:var(--muted);font-size:13px;">No hay preguntas en este filtro.</p>';
+}
+
+// ==================== ADVANCED STATISTICS VIEW ====================
+function renderStatsView() {
+  const hist = state.history;
+  const totalSessions = hist.length;
+  const totalAnswered = hist.reduce((s, h) => s + h.correct + h.wrong, 0);
+  const totalCorrect = hist.reduce((s, h) => s + h.correct, 0);
+  const accPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  const avgScore = totalSessions ? (hist.reduce((s, h) => s + h.netScore10, 0) / totalSessions).toFixed(2) : '—';
+  const bestScore = totalSessions ? Math.max(...hist.map(h => h.netScore10)).toFixed(2) : '—';
+  const avgPace = totalSessions ? Math.round(hist.reduce((s, h) => s + (h.avgSec || 0), 0) / totalSessions) : 0;
+
+  document.getElementById('stats-global-kpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">Sesiones Totales</div><div class="kpi-value">${totalSessions}</div><div class="kpi-sub">${totalAnswered} respuestas contestadas</div></div>
+    <div class="kpi"><div class="kpi-label">Nota Media / Mejor</div><div class="kpi-value">${avgScore} <span style="font-size:14px;color:var(--muted);">/ ${bestScore}</span></div><div class="kpi-sub">Escala sobre 10 (neta)</div></div>
+    <div class="kpi"><div class="kpi-label">Precisión Global</div><div class="kpi-value" style="color:${accPct>=75?'var(--success)':accPct>=55?'var(--warn)':'var(--danger)'};">${accPct}%</div><div class="kpi-sub">${totalCorrect} aciertos totales</div></div>
+    <div class="kpi"><div class="kpi-label">Ritmo Medio</div><div class="kpi-value" style="color:${avgPace<=55?'var(--success)':'var(--warn)'};">${avgPace}s</div><div class="kpi-sub">Objetivo oficial: ≤ 55s/preg.</div></div>
+  `;
+
+  // SVG Line Chart of Net Score evolution (chronological)
+  const chartBox = document.getElementById('stats-chart');
+  if (!totalSessions) {
+    chartBox.innerHTML = '<p style="color:var(--muted);font-size:13px;">Completa al menos un test para ver tu curva de evolución.</p>';
+  } else {
+    const chrono = [...hist].reverse().slice(-20);
+    const W = Math.max(540, chrono.length * 46);
+    const H = 210;
+    const padL = 36, padR = 20, padT = 18, padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const yPos = v => padT + plotH - (Math.max(0, Math.min(10, v)) / 10) * plotH;
+    const xPos = i => chrono.length === 1 ? padL + plotW / 2 : padL + (i / (chrono.length - 1)) * plotW;
+
+    const pts = chrono.map((h, i) => `${xPos(i).toFixed(1)},${yPos(h.netScore10).toFixed(1)}`).join(' ');
+    const dots = chrono.map((h, i) => {
+      const cx = xPos(i).toFixed(1), cy = yPos(h.netScore10).toFixed(1);
+      const color = h.netScore10 >= 7.5 ? '#15803d' : h.netScore10 >= 5 ? '#2563eb' : '#b91c1c';
+      return `
+        <circle cx="${cx}" cy="${cy}" r="5" fill="${color}" stroke="#fff" stroke-width="2"></circle>
+        <text x="${cx}" y="${Number(cy) - 9}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${h.netScore10.toFixed(1)}</text>
+        <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">#${i + 1}</text>
+      `;
+    }).join('');
+
+    chartBox.innerHTML = `
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;">
+        <line x1="${padL}" y1="${yPos(10)}" x2="${W-padR}" y2="${yPos(10)}" stroke="#e2e8f0" />
+        <line x1="${padL}" y1="${yPos(7.5)}" x2="${W-padR}" y2="${yPos(7.5)}" stroke="#86efac" stroke-dasharray="4 4" />
+        <line x1="${padL}" y1="${yPos(5)}" x2="${W-padR}" y2="${yPos(5)}" stroke="#cbd5e1" stroke-dasharray="4 4" />
+        <line x1="${padL}" y1="${yPos(0)}" x2="${W-padR}" y2="${yPos(0)}" stroke="#94a3b8" />
+        <text x="6" y="${yPos(10)+4}" font-size="10" fill="#64748b">10</text>
+        <text x="6" y="${yPos(7.5)+4}" font-size="10" fill="#15803d">7.5</text>
+        <text x="6" y="${yPos(5)+4}" font-size="10" fill="#64748b">5.0</text>
+        <text x="6" y="${yPos(0)+4}" font-size="10" fill="#64748b">0</text>
+        ${chrono.length > 1 ? `<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pts}" />` : ''}
+        ${dots}
+      </svg>
+    `;
+  }
+
+  // Technique summary
+  const techBox = document.getElementById('stats-technique');
+  if (!totalSessions) {
+    techBox.innerHTML = '<p style="color:var(--muted);font-size:13px;">Aquí verás tu evolución en gestión del riesgo (50/50 vs dudas 3–4), falsa seguridad y trampas de lectura.</p>';
+  } else {
+    const tot50 = hist.reduce((s, h) => s + (h.fiftyNet || 0), 0);
+    const totGuess = hist.reduce((s, h) => s + (h.guessNet || 0), 0);
+    const totSureW = hist.reduce((s, h) => s + (h.sureWrong || 0), 0);
+    const totNegT = hist.reduce((s, h) => s + (h.negTotal || 0), 0);
+    const totNegW = hist.reduce((s, h) => s + (h.negWrong || 0), 0);
+    techBox.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:0;">
+        <div class="kpi"><div class="kpi-label">Balance Acumulado 50/50</div><div class="kpi-value" style="color:${tot50>=0?'var(--success)':'var(--danger)'};">${tot50>=0?'+':''}${tot50.toFixed(2)}</div><div class="kpi-sub">Aciertos netos en dudas de 2</div></div>
+        <div class="kpi"><div class="kpi-label">Balance Dudas 3–4</div><div class="kpi-value" style="color:${totGuess>=0?'var(--success)':'var(--danger)'};">${totGuess>=0?'+':''}${totGuess.toFixed(2)}</div><div class="kpi-sub">${totGuess < 0 ? 'Conviene dejar más en blanco' : 'Riesgo controlado'}</div></div>
+        <div class="kpi"><div class="kpi-label">Seguras Falladas</div><div class="kpi-value" style="color:${totSureW>0?'var(--danger)':'var(--success)'};">${totSureW}</div><div class="kpi-sub">Errores de concepto / reforma</div></div>
+        <div class="kpi"><div class="kpi-label">Fallos en Negativas</div><div class="kpi-value">${totNegT ? Math.round((totNegW/totNegT)*100) + '%' : '—'}</div><div class="kpi-sub">${totNegW} de ${totNegT} preguntas trampa</div></div>
+      </div>
+    `;
+  }
+
+  // Mastery by topic
+  const masteryRows = TOPICS.map(t => {
+    const qs = state.questions.filter(q => q.topic === t.id);
+    let att = 0, cor = 0;
+    qs.forEach(q => { const st = state.stats[q.id]; if (st) { att += st.attempts; cor += st.correct; } });
+    return { t, count: qs.length, att, cor, pct: att > 0 ? Math.round((cor / att) * 100) : null };
+  }).filter(r => r.att > 0).sort((a, b) => a.pct - b.pct);
+
+  const mBox = document.getElementById('stats-mastery');
+  mBox.innerHTML = masteryRows.length ? masteryRows.map(r => `
+    <div class="mastery-row">
+      <strong>Tema ${r.t.id}</strong>
+      <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${r.t.title}">${r.t.title}</div>
+      <div class="hide-sm"><div class="progress-bar"><div class="progress-fill ${r.pct>=75?'good':r.pct>=50?'warn':'bad'}" style="width:${r.pct}%"></div></div></div>
+      <div><span class="pill ${r.pct>=75?'pill-green':r.pct>=50?'pill-warn':'pill-red'}">${r.pct}%</span> <span style="font-size:11px;color:var(--muted);">(${r.cor}/${r.att})</span></div>
+      <div class="hide-sm"><button class="btn btn-outline btn-sm" onclick="startExamByTopic(${r.t.id})">Reforzar</button></div>
+    </div>
+  `).join('') : '<p style="color:var(--muted);font-size:13px;">Aún no hay temas practicados. Empieza un test para generar tu mapa de dominio.</p>';
+
+  // History table
+  const hBox = document.getElementById('history-container');
+  hBox.innerHTML = hist.length ? `
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Fecha</th><th>Sesión</th><th>Aciertos / Fallos / Blancos</th><th>Ritmo</th><th>Nota Neta</th></tr></thead>
+        <tbody>
+          ${hist.map(h => `
+            <tr>
+              <td>${h.date}</td>
+              <td><strong>${h.title}</strong></td>
+              <td><span style="color:var(--success);">${h.correct}✓</span> / <span style="color:var(--danger);">${h.wrong}✗</span> / <span style="color:var(--muted);">${h.blank}○</span> (${h.total})</td>
+              <td>${h.avgSec || 0}s/preg.</td>
+              <td><span class="pill ${h.netScore10 >= 7 ? 'pill-green' : h.netScore10 >= 5 ? 'pill-warn' : 'pill-red'}">${h.netScore10.toFixed(2)} / 10</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  ` : '<p style="color:var(--muted);font-size:13px;">Sin sesiones registradas todavía.</p>';
+}
+
+// ==================== BULLETPROOF JSON IMPORTER ====================
+function renderBankCoverage() {
+  const tbody = document.getElementById('bank-coverage-tbody');
+  tbody.innerHTML = TOPICS.map(t => {
+    const count = state.questions.filter(q => q.topic === t.id).length;
+    const pct = Math.min(100, Math.round((count / 100) * 100));
+    return `
+      <tr>
+        <td><strong>Tema ${t.id}</strong></td>
+        <td>${t.title}</td>
+        <td><strong>${count}</strong> / 100</td>
+        <td style="min-width:130px;"><div class="progress-bar"><div class="progress-fill ${pct >= 100 ? 'good' : ''}" style="width:${pct}%"></div></div></td>
+        <td><button class="btn btn-outline btn-sm" onclick="copyPhase2Prompt(${t.id}, ${count})">Copiar prompt Fase 2</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function copyPhase2Prompt(topicId, currentCount) {
+  const t = TOPICS.find(x => x.id === topicId);
+  const nextStart = currentCount + 1;
+  const nextEnd = Math.min(100, currentCount + 25);
+  const promptText = `Genera el Tema ${topicId} (${t.title}) — bloque de 25 preguntas (de la ${nextStart} a la ${nextEnd}) en formato JSON compatible con OpoTáctica 2027 (id, topic, examPart, isOfficial, question, options, correct, article, explanation, trapTag), extrayendo cada pregunta estrictamente de los PDFs aportados en esta conversación, sin inventar nada y priorizando artículos más preguntados y reformas LO 1/2025 y RDL 6/2023.`;
+  navigator.clipboard.writeText(promptText).then(() => {
+    showToast(`Prompt Fase 2 del Tema ${topicId} copiado.`);
+  }).catch(() => { prompt('Copia este prompt:', promptText); });
+}
+
+function parseBulletproofJSON(rawText) {
+  // 1. Remove markdown fences and [cite: ...] tags
+  let cleaned = rawText
+    .replace(/```json/gi, '')
+    .replace(/```/g, '')
+    .replace(/\[cite:\s*[\d,\s.]+\]/gi, '')
+    .trim();
+
+  // 2. Direct parse attempt
+  try { return JSON.parse(cleaned); } catch (_) {}
+
+  // 3. Extract one or multiple JSON arrays [ ... ] ignoring surrounding text
+  const arrays = [];
+  let depth = 0, inStr = false, esc = false, start = -1;
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (esc) { esc = false; continue; }
+    if (ch === '\\') { esc = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '[') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === ']') {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        const chunk = cleaned.slice(start, i + 1);
+        const parsed = JSON.parse(chunk);
+        if (Array.isArray(parsed)) arrays.push(...parsed);
+        start = -1;
+      }
+    }
+  }
+  if (arrays.length > 0) return arrays;
+
+  // 4. Fallback: try single object { ... }
+  const sObj = cleaned.indexOf('{'), eObj = cleaned.lastIndexOf('}');
+  if (sObj !== -1 && eObj > sObj) {
+    return JSON.parse(cleaned.slice(sObj, eObj + 1));
+  }
+  throw new Error('No se encontró ningún bloque JSON válido en el texto pegado.');
+}
+
+async function normalizeAndMerge(rawArray) {
+  if (!Array.isArray(rawArray)) throw new Error('El JSON debe ser una lista de preguntas [...].');
+  const existingKeys = new Set(state.questions.map(q => q.question.trim().toLowerCase()));
+  let added = 0, skipped = 0;
+  const touchedTopics = new Set();
+
+  rawArray.forEach((item, i) => {
+    if (!item || !item.question || !Array.isArray(item.options) || item.options.length !== 4 || typeof item.correct !== 'number') {
+      skipped++; return;
+    }
+    const key = item.question.trim().toLowerCase();
+    if (existingKeys.has(key)) { skipped++; return; }
+    const topicNum = Number(item.topic) || 1;
+    state.questions.push({
+      id: item.id || `imp-t${topicNum}-${Date.now()}-${i}`,
+      topic: topicNum,
+      examPart: item.examPart || (topicNum >= 32 ? 3 : 1),
+      caseId: item.caseId || null,
+      isOfficial: Boolean(item.isOfficial),
+      trapTag: item.trapTag || null,
+      question: item.question.trim(),
+      options: item.options.map(String),
+      correct: item.correct,
+      article: item.article || 'Temario 2027',
+      explanation: item.explanation || ''
+    });
+    existingKeys.add(key);
+    touchedTopics.add(topicNum);
+    added++;
+  });
+
+  saveState();
+  renderBankCoverage();
+  renderDashboard();
+  if (added > 0 && firestoreDb && state.cloud) {
+    await syncTopicsToCloud(Array.from(touchedTopics));
+    showToast(`+${added} preguntas importadas y guardadas en la Nube (${skipped} omitidas).`);
+  } else {
+    showToast(`+${added} preguntas importadas (${skipped} duplicadas o inválidas omitidas).`);
+  }
+}
+
+async function importFromTextarea() {
+  const txt = document.getElementById('json-input').value.trim();
+  if (!txt) { showToast('Pega un bloque JSON primero.'); return; }
+  try {
+    const parsed = parseBulletproofJSON(txt);
+    if (parsed && parsed.questions && Array.isArray(parsed.questions)) {
+      await normalizeAndMerge(parsed.questions);
+      if (parsed.stats) state.stats = { ...state.stats, ...parsed.stats };
+      if (Array.isArray(parsed.history)) state.history = parsed.history;
+      saveState();
+      await syncMetaToCloud();
+    } else {
+      await normalizeAndMerge(parsed);
+    }
+    document.getElementById('json-input').value = '';
+  } catch (e) {
+    alert('Error al leer JSON: ' + e.message);
+  }
+}
+
+function importFromFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('json-input').value = e.target.result;
+    importFromTextarea();
+  };
+  reader.readAsText(file);
+}
+
+function downloadJSON(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportBackup() {
+  downloadJSON({
+    exportedAt: new Date().toISOString(),
+    questions: state.questions,
+    stats: state.stats,
+    history: state.history,
+    settings: state.settings
+  }, `opotactica-2027-backup-${new Date().toISOString().slice(0,10)}.json`);
+}
+
+function exportBankOnly() {
+  downloadJSON(state.questions, `opotactica-2027-banco-${state.questions.length}-preguntas.json`);
+}
+
+function resetAllData() {
+  if (!confirm('¿Restaurar el banco inicial local y borrar tu historial local?')) return;
+  localStorage.removeItem(STORAGE_KEYS.questions);
+  localStorage.removeItem(STORAGE_KEYS.stats);
+  localStorage.removeItem(STORAGE_KEYS.history);
+  loadState();
+  renderBankCoverage();
+  renderDashboard();
+  showToast('Datos locales restaurados.');
+}
+
+// ==================== BOOT ====================
+loadState();
+renderDashboard();
+if (state.cloud && state.cloud.config && state.cloud.syncId) {
+  initFirebase(state.cloud.config, state.cloud.syncId, true);
+}
+</script>
+</body>
+</html>
